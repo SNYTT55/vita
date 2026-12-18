@@ -534,93 +534,109 @@
 
     // 總覽與搜尋編輯列表渲染
     function renderSearchList() {
-        const keywordInput = document.getElementById('search-keyword');
-        const keyword = keywordInput ? keywordInput.value.trim().toLowerCase() : '';
-        const container = document.getElementById('search-result-list');
-        
-        if (keyword === '') {
-            container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">請輸入關鍵字以檢視與搜尋品項...</p>';
-            return;
-        }
+    const keywordInput = document.getElementById('search-keyword');
+    const keyword = keywordInput ? keywordInput.value.trim().toLowerCase() : '';
+    const container = document.getElementById('search-result-list');
 
-        let filtered = db.filter(i => i.status !== '已完成').filter(i => {
-            const itemId = getItemId(i);
-            return String(itemId).toLowerCase().includes(keyword) ||
-                String(i.name).toLowerCase().includes(keyword) ||
-                String(i.subCat || i.子分類).toLowerCase().includes(keyword) ||
-                String(i.mainCat || i.主分類).toLowerCase().includes(keyword) ||
-                String(i.status).toLowerCase().includes(keyword);
-        });
+    if (keyword === '') {
+        container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">請輸入關鍵字以檢視與搜尋品項...</p>';
+        return;
+    }
 
-        filtered.sort((a, b) => {
-            if (!a.expiry) return 1;
-            if (!b.expiry) return -1;
-            return new Date(a.expiry) - new Date(b.expiry);
-        });
+    const normalizedKeyword = keyword.replace(/^#/, '').trim();
+    const isDigitsOnly = /^\d+$/.test(normalizedKeyword);
+    const paddedNum = isDigitsOnly ? normalizedKeyword.padStart(3, '0') : '';
 
-        if (filtered.length === 0) {
-            container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">找不到符合的有效品項</p>';
-            return;
-        }
+    let filtered = db.filter(i => i.status !== '已完成').filter(i => {
+        const itemId = String(getItemId(i) || '').toLowerCase();
+        const idNumberPart = itemId.replace(/^[a-z]+-/, ''); // 例如 "s-047" -> "047"
 
-        container.innerHTML = filtered.map(i => {
-            const itemId = getItemId(i);
-            const subCatName = i.subCat || i.子分類 || '未分類';
-            const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
-            const statusClass = i.status === '服用中' ? 's-服用中' : 's-庫存';
-            const expiry = formatDateStr(i.expiry);
-            const totalQty = i.totalQty || i.數量 || '';
+        const idMatch = isDigitsOnly
+            ? (
+                itemId.includes(normalizedKeyword) ||
+                (idNumberPart !== '' && (
+                    idNumberPart === paddedNum ||
+                    Number(idNumberPart) === Number(normalizedKeyword)
+                ))
+            )
+            : itemId.includes(normalizedKeyword);
 
-            return `
-                <div class="handdrawn-item">
-                    <div class="item-header">
-                        <span class="status-pill ${statusClass}">${i.status || '未設定'}</span>
-                        <span class="item-sub-label">${tagLabel}</span>
-                        <div class="item-name">${i.name}</div>
+        return idMatch ||
+            String(i.name || '').toLowerCase().includes(keyword) ||
+            String(i.subCat || i.子分類 || '').toLowerCase().includes(keyword) ||
+            String(i.mainCat || i.主分類 || '').toLowerCase().includes(keyword) ||
+            String(i.status || '').toLowerCase().includes(keyword);
+    });
+
+    filtered.sort((a, b) => {
+        if (!a.expiry) return 1;
+        if (!b.expiry) return -1;
+        return new Date(a.expiry) - new Date(b.expiry);
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">找不到符合的有效品項</p>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(i => {
+        const itemId = getItemId(i);
+        const subCatName = i.subCat || i.子分類 || '未分類';
+        const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
+        const statusClass = i.status === '服用中' ? 's-服用中' : 's-庫存';
+        const expiry = formatDateStr(i.expiry);
+        const totalQty = i.totalQty || i.數量 || '';
+
+        return `
+            <div class="handdrawn-item">
+                <div class="item-header">
+                    <span class="status-pill ${statusClass}">${i.status || '未設定'}</span>
+                    <span class="item-sub-label">${tagLabel}</span>
+                    <div class="item-name">${i.name}</div>
+                </div>
+                <div class="item-meta-row" style="margin-top: 8px;">
+                    <span>數量: ${totalQty || '-'} | 到期: ${expiry || '未記錄'} </span>
+                    <button class="btn-outline" style="padding: 4px 10px; font-size: 10px;" onclick="toggleEditBox('${itemId}')">編輯</button>
+                </div>
+
+                <!-- 內嵌編輯區 -->
+                <div id="edit-box-${itemId}" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #d1c7b7;">
+                    <div style="margin-bottom: 10px;">
+                        <label>品名：</label>
+                        <input type="text" id="edit-name-${itemId}" value="${i.name || ''}">
                     </div>
-                    <div class="item-meta-row" style="margin-top: 8px;">
-                        <span>數量: ${totalQty || '-'} | 到期: ${expiry || '未記錄'} </span>
-                        <button class="btn-outline" style="padding: 4px 10px; font-size: 10px;" onclick="toggleEditBox('${itemId}')">編輯</button>
+                    <div class="input-row">
+                        <div class="col-1">
+                            <label>狀態：</label>
+                            <select id="edit-status-${itemId}">
+                                <option value="庫存" ${i.status==='庫存'?'selected':''}>庫存</option>
+                                <option value="服用中" ${i.status==='服用中'?'selected':''}>服用中</option>
+                                <option value="已完成" ${i.status==='已完成'?'selected':''}>已完成</option>
+                            </select>
+                        </div>
+                        <div class="col-1">
+                            <label>現有數量：</label>
+                            <input type="text" id="edit-qty-${itemId}" value="${totalQty}">
+                        </div>
                     </div>
-
-                    <!-- 內嵌編輯區 -->
-                    <div id="edit-box-${itemId}" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #d1c7b7;">
-                        <div style="margin-bottom: 10px;">
-                            <label>品名：</label>
-                            <input type="text" id="edit-name-${itemId}" value="${i.name || ''}">
+                    <div class="input-row">
+                        <div class="col-1">
+                            <label>到期日期：</label>
+                            <input type="date" id="edit-expiry-${itemId}" value="${expiry}">
                         </div>
-                        <div class="input-row">
-                            <div class="col-1">
-                                <label>狀態：</label>
-                                <select id="edit-status-${itemId}">
-                                    <option value="庫存" ${i.status==='庫存'?'selected':''}>庫存</option>
-                                    <option value="服用中" ${i.status==='服用中'?'selected':''}>服用中</option>
-                                    <option value="已完成" ${i.status==='已完成'?'selected':''}>已完成</option>
-                                </select>
-                            </div>
-                            <div class="col-1">
-                                <label>現有數量：</label>
-                                <input type="text" id="edit-qty-${itemId}" value="${totalQty}">
-                            </div>
+                        <div class="col-1">
+                            <label>半年預需量：</label>
+                            <input type="number" id="edit-need-${itemId}" value="${i.needHalfYear || 1}">
                         </div>
-                        <div class="input-row">
-                            <div class="col-1">
-                                <label>到期日期：</label>
-                                <input type="date" id="edit-expiry-${itemId}" value="${expiry}">
-                            </div>
-                            <div class="col-1">
-                                <label>半年預需量：</label>
-                                <input type="number" id="edit-need-${itemId}" value="${i.needHalfYear || 1}">
-                            </div>
-                        </div>
-                        <div style="text-align: right; margin-top: 10px;">
-                            <button class="btn-main" style="width: auto; padding: 8px 16px; font-size: 11px;" onclick="saveItemEdit('${itemId}')">儲存變更</button>
-                        </div>
+                    </div>
+                    <div style="text-align: right; margin-top: 10px;">
+                        <button class="btn-main" style="width: auto; padding: 8px 16px; font-size: 11px;" onclick="saveItemEdit('${itemId}')">儲存變更</button>
                     </div>
                 </div>
-            `;
-        }).join('');
-    }
+            </div>
+        `;
+    }).join('');
+}
 
     window.onload = initCloudSync;
 </script>
