@@ -1,235 +1,249 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta name="vv-namespace" id="vv-namespace" content="<?= cacheNamespace ?>">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VitaVault 2.0</title>
-    <style>
-        :root {
-            --mj-bg: #f6f5f0;           
-            --mj-card-bg: #fdfaf5;      
-            --mj-input-bg: #ffffff;     
-            --mj-text-main: #333333;    
-            --mj-text-sub: #7f7f7f;     
-            --mj-border: #d1c7b7;       
-            --mj-accent: #7f0019;          
-            --mj-radius: 2px;
-        }  
-
-        * { box-sizing: border-box; font-family: -apple-system, "Noto Sans TC", sans-serif; }
-        body { background-color: var(--mj-bg); color: var(--mj-text-main); margin: 0; padding: 0; line-height: 1.5; }
-        
-        /* 導覽列樣式 */
-        .nav-tabs { 
-            display: flex; 
-            background: #ffffff; 
-            border: 1px solid #eee; 
-            border-radius: 8px; 
-            padding: 6px; 
-            margin: 15px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.03);
-            max-width: 480px;
-            margin-left: auto;
-            margin-right: auto;
-        }
-
-        .tab-btn { 
-            flex: 1; 
-            padding: 12px 0; 
-            text-align: center; 
-            font-size: 11px; 
-            font-weight: 700; 
-            color: #777; 
-            background: transparent; 
-            border: none; 
-            text-transform: uppercase; 
-            letter-spacing: 1.5px; 
-            position: relative; 
-            cursor: pointer;
-            transition: all 0.3s ease;
-            outline: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .tab-btn.active { color: var(--mj-accent); }
-        .tab-btn.active::after {
-            content: "";
-            position: absolute;
-            bottom: 6px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 12px; 
-            height: 3px;
-            background: var(--mj-accent);
-            border-radius: 10px;
-        }
-
-        /* 核心組件樣式 */
-        .container { width: 100%; max-width: 480px; margin: 0 auto; padding: 15px 15px 100px; }
-        .card { background: #ffffff; border: 1px solid #e0e0e0; border-radius: 2px; padding: 24px; margin-bottom: 24px; box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.02); }
-        .section-title { font-size: 14px; font-weight: 700; margin-bottom: 20px; color: #333; display: flex; align-items: center; justify-content: space-between; }
-        .section-title-text::before { content: "■"; font-size: 10px; color: var(--mj-accent); margin-right: 8px; }
-        
-        /* 輸入控制項樣式 */
-        label { font-size: 10px; font-weight: 700; color: #999; margin-bottom: 5px; display: block; }        
-        input, select, textarea { 
-            width: 100%; 
-            height: 42px; 
-            padding: 0 12px; 
-            border-radius: 0; 
-            border: 1px solid #ddd; 
-            font-size: 14px; 
-            background: #fff; 
-            outline: none; 
-            display: block;
-            color: var(--mj-text-main) !important;
-            appearance: none;
-            -webkit-appearance: none;
-            line-height: 42px;
-        }
-
-        select {
-            cursor: pointer;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%23999' d='M0 2l4 4 4-4z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            background-size: 8px;
-            padding-right: 30px;
-        }
-
-        .input-row { display: flex; gap: 12px; margin-bottom: 15px; align-items: flex-end; }
-        .col-1 { flex: 1; min-width: 0; }
-        .col-2 { flex: 2; min-width: 0; }
-        
-        /* 列表與卡片細節 */
-        .handdrawn-item { background: var(--mj-card-bg) !important; border: 1px dashed var(--mj-border) !important; box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.05) !important; padding: 18px; border-radius: 2px; margin-bottom: 12px; }
-        .item-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .item-name { font-size: 15px; font-weight: 600; color: #333; flex: 1; min-width: 0; word-break: break-word; }
-        .item-sub-label { font-size: 10px; color: #888; background: #eee; padding: 2px 6px; border-radius: 2px; flex-shrink: 0; white-space: nowrap; }
-        .item-meta-row { font-size: 12px; color: #666; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
-        
-        .btn-main { background: var(--mj-accent); color: white; padding: 12px 16px; border: none; font-weight: 700; width: 100%; cursor: pointer; border-radius: 2px; font-size: 12px; }
-        .btn-outline { background: transparent; border: 1px solid var(--mj-accent); color: var(--mj-accent); padding: 8px 12px; font-weight: 700; cursor: pointer; border-radius: 2px; font-size: 11px; }
-        
-        .status-pill { font-size: 10px; padding: 2px 6px; border: 1px solid; font-weight: 800; border-radius: 2px; display: inline-block; flex-shrink: 0; white-space: nowrap; }
-        .s-服用中 { color: var(--mj-accent); border-color: var(--mj-accent); background: #fdf3f4; }
-        .s-庫存 { color: #2e7d32; border-color: #a5d6a7; background: #f1f8f1; }
-        .s-需補貨 { color: #8a6a35; border-color: #ef9a9a; background: #ffebee; }
-        
-        .sync-badge { font-size: 10px; background: #f0ebe1; color: var(--mj-accent); padding: 3px 8px; border-radius: 2px; font-weight: 600; float: right; }
-     .card{padding:20px;margin-bottom:18px}.handdrawn-item{padding:16px}.tab-btn,label{font-size:12px} input,select{font-size:16px;min-height:44px} button{min-height:44px} button:disabled{opacity:.45;cursor:not-allowed}.s-已完成{color:#777;background:#eee}.warn{color:#8a6a35}.bad{color:#a63d40}.bar{height:5px;background:#ede4d2;margin-top:8px}.bar span{display:block;height:100%;background:#bca16d} dialog{width:min(92vw,440px);border:1px solid #d1c7b7;padding:20px;color:#333} dialog::backdrop{background:#0005} dialog input[type=checkbox]{width:auto;min-height:0;height:auto} .item-meta-row{flex-wrap:wrap;gap:8px}.empty{font-size:12px;color:#777;padding:12px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .sync-badge{max-width:65%;overflow-wrap:anywhere} 
-    :root{--mj-warning:#8a6a35;--mj-warning-bg:#fdf8ee;--mj-danger:#a63d40;--mj-success:#52734d}
-    .nav-tabs{width:calc(100% - 30px);max-width:450px}
-    :focus-visible{outline:2px solid #7f0019;outline-offset:3px}
-    .item-sub-label{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:11px}
-    .item-name{margin-top:8px;overflow-wrap:anywhere}
-    .status-pill{font-size:11px}.expiry,.rank{font-size:11px;font-weight:700;padding:2px 5px}
-    .expiry.bad{background:#fceef0}.expiry.soon{background:#fff0e3;color:#995625}.expiry.warn{background:#fdf8ee}
-    .compact{width:auto}.actions{justify-content:flex-end}.restock{background:#fdf8ee!important}
-    .section-title{gap:8px}.empty{padding:5px 0;font-weight:400}
-    .sync-tools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.sync-tools button{font-size:11px;padding:4px 8px}
-    #sync-message{font-size:12px;color:#666;overflow-wrap:anywhere;white-space:pre-wrap}
-    dialog{max-height:85vh;overflow:auto;box-sizing:border-box}dialog h3{margin-top:0;color:var(--mj-accent)}
-    dialog label{color:#555;margin:9px 0}dialog input,dialog select{margin-top:4px}
-    .old-row{background:#fdf8ee;padding:10px;display:flex;align-items:center;gap:8px}.old-row input{flex:0 0 auto;appearance:auto;-webkit-appearance:checkbox;accent-color:#7f0019;width:20px!important;height:20px!important;padding:0!important;margin:0}
+  <meta name="vv-namespace" id="vv-namespace" content="<?= cacheNamespace ?>">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F5F0">
+  <title>VitaVault 2.0</title>
+  <style>
+    :root{
+      --paper:#F6F5F0;--surface:#FFF;--cream:#FDFAF5;--ink:#34332F;--muted:#716E66;
+      --line:#E5E0D7;--dashed:#D1C7B7;--wine:#7F0019;--wine-bg:#FDF3F4;
+      --amber:#80612E;--amber-bg:#FDF8EE;--amber-line:#DCC9A5;
+      --green:#456849;--green-bg:#EDF3EC;--danger:#A53C3C;--danger-bg:#FCEEEF;
+      --orange:#975523;--orange-bg:#FFF0E3;--r:4px;--page:760px;
+      color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Noto Sans TC","PingFang TC",system-ui,sans-serif;
+      font-size:14px;line-height:1.6;color:var(--ink);background:var(--paper);
+      -webkit-text-size-adjust:100%;
+    }
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);min-height:100vh}
+    button,input,select,textarea{font:inherit}button{cursor:pointer;touch-action:manipulation}
+    button:disabled{cursor:not-allowed;opacity:.48}
+    button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+      outline:2px solid var(--wine);outline-offset:3px
+    }
     [hidden]{display:none!important}
-    @media(max-width:360px){.card{padding:14px}.handdrawn-item{padding:12px}.tab-btn{letter-spacing:.6px}}
-    </style>
+    .shell{max-width:var(--page);margin:0 auto;padding-inline:22px}
+    .masthead{padding-top:calc(18px + env(safe-area-inset-top,0px));position:relative;z-index:5}
+    .brand-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+    .brand{margin:0;color:var(--wine);font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:31px;letter-spacing:-.025em;line-height:1.25;white-space:nowrap}
+    .sync-panel{flex:0 1 auto;min-width:0;position:relative;color:var(--muted)}
+    .sync-panel summary{display:flex;align-items:center;justify-content:flex-end;gap:7px;cursor:pointer;min-height:44px;font-size:11px;line-height:1.4;list-style:none;max-width:240px;text-align:right}
+    summary::-webkit-details-marker{display:none}
+    .sync-status{overflow-wrap:anywhere}
+    .sync-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#B1AA9A}
+    .sync-panel[data-tone="good"] .sync-dot{background:#668768}
+    .sync-panel[data-tone="working"] .sync-dot{background:#B99556}
+    .sync-panel[data-tone="warning"] .sync-dot{background:#B99556}
+    .sync-panel[data-tone="danger"] .sync-dot{background:var(--danger)}
+    .sync-panel[data-tone="danger"] summary{color:var(--danger)}
+    .sync-panel[data-tone="warning"] summary{color:var(--amber)}
+    .chevron{display:block;flex:none;width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:-3px 1px 0}
+    details[open]>summary .chevron{transform:rotate(225deg);margin-top:3px}
+    .sync-content{position:absolute;top:100%;right:0;width:min(340px,calc(100vw - 36px));padding:15px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px #3E362214;border-radius:var(--r);z-index:10}
+    .sync-tools{display:flex;gap:8px;flex-wrap:wrap}
+    .sync-tools button{font-size:12px}
+    #sync-message{font-size:12px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65;margin:0 0 12px}
+    #sync-message:empty{display:none}
+    .demo-notice{font-size:12px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-line);padding:8px 12px;border-radius:var(--r);margin:12px 0 0}
+    .nav-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:3px}
+    .tab-btn{position:relative;color:var(--muted);background:none;border:0;padding:13px 3px 16px;font-size:11px;font-weight:650;letter-spacing:1.6px;min-height:48px}
+    .tab-btn.active{color:var(--wine);background:#FCF9F6;border-radius:2px}
+    .tab-btn.active::after{content:"";position:absolute;bottom:7px;left:50%;width:18px;height:2px;background:var(--wine);transform:translateX(-50%)}
+    main.shell{padding-top:20px;padding-bottom:calc(46px + env(safe-area-inset-bottom,0px))}
+    .tab-content{min-width:0}
+    .review-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+    .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px;min-width:0;box-shadow:0 2px 8px #52472B04}
+    .review-dashboard>.card{margin-bottom:0}
+    .review-dashboard{margin-bottom:16px}
+    .section-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0}
+    .section-title h2,.section-title h3{margin:0;color:var(--ink);font-size:15px;font-weight:650;letter-spacing:.045em;overflow-wrap:anywhere}
+    .section-title h3{font-size:14px}
+    .section-title .section-meta{flex:none;color:var(--muted);font-size:11px;font-weight:500}
+    .section-title .section-meta.warning{color:var(--amber)}
+    .section-title h2::before,.section-title h3::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;background:var(--wine);vertical-align:2px}
+    .section-note{font-size:11px;color:var(--muted);margin:-6px 0 14px}
+    .empty{font-size:12px;color:var(--muted);padding:10px 0;line-height:1.65;overflow-wrap:anywhere}
+    .empty:only-child{padding:14px 0}
+    .restock-list{display:grid;gap:9px}
+    .restock-item{background:var(--amber-bg);border:1px dashed var(--amber-line);padding:12px 13px;border-radius:var(--r);min-width:0}
+    .restock-cat{font-size:11px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+    .restock-name-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+    .restock-name-row strong{font-size:15px;line-height:1.45;font-weight:650;overflow-wrap:anywhere;min-width:0}
+    .quantity-deficit{font-size:12px;color:var(--amber);font-weight:650;white-space:normal;flex:0 1 auto;text-align:right;font-variant-numeric:tabular-nums}
+    .bar{height:4px;background:#EDE4D2;margin:9px 0 6px;border-radius:5px;overflow:hidden}
+    .bar span{display:block;height:100%;background:#BCA16D;border-radius:5px}
+    .restock-foot{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:11px;color:#6B6357;font-variant-numeric:tabular-nums}
+    .fold{border-top:1px solid var(--line);margin-top:14px}
+    .fold>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0;cursor:pointer;list-style:none;font-size:12px;font-weight:550;color:var(--ink)}
+    .fold>summary .count{margin-left:auto;color:var(--muted);font-weight:400}
+    .fold-content{display:grid;gap:0;padding-bottom:2px}
+    .compact-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);min-width:0}
+    .compact-row:last-child{border-bottom:0}
+    .compact-row-name{font-size:13px;font-weight:550;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+    .compact-row-note{display:block;font-size:11px;color:var(--muted);font-weight:400;line-height:1.5;margin-top:2px;overflow-wrap:anywhere}
+    .compact-row .side{flex:0 1 42%;text-align:right;min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
+    .warn{color:var(--amber)}.bad{color:var(--danger)}
+    .warn-note,.bad-note{font-size:12px;padding:8px 10px;border-radius:var(--r);margin-top:10px;background:var(--amber-bg);color:var(--amber);overflow-wrap:anywhere}
+    .bad-note{background:var(--danger-bg);color:var(--danger)}
+    .expiry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .expiry-metric{padding:9px 11px;background:var(--cream);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+    .expiry-metric.is-expired{color:var(--danger);background:var(--danger-bg);border-color:#EAD2D2}
+    .expiry-metric.is-soon{color:var(--orange);background:var(--orange-bg);border-color:#F0DDC9}
+    .expiry-metric .metric-label{display:block;font-size:11px;font-weight:500;line-height:1.5}
+    .expiry-metric .metric-value{font-size:23px;font-weight:550;line-height:1.35;font-variant-numeric:tabular-nums}
+    .expiry-metric .metric-unit{font-size:11px;margin-left:4px;color:inherit}
+    label,.field-label{display:block;color:var(--muted);font-size:12px;font-weight:550;margin-bottom:6px}
+    input,select,textarea{width:100%;max-width:100%;min-width:0;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;min-height:44px}
+    input[type="checkbox"]{width:20px;min-width:20px;height:20px;min-height:20px;accent-color:var(--wine);flex:none;padding:0}
+    textarea{resize:vertical;line-height:1.5}
+    select{cursor:pointer;padding-right:12px}
+    input::placeholder{color:#99958C;opacity:1}
+    .input-row,.search-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .search-controls{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-bottom:12px}
+    .search-controls label{margin-top:0}
+    .result-list,.stock-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+    .result-list>.empty,.stock-list>.empty{grid-column:1/-1}
+    .handdrawn-item{background:var(--cream);border:1px dashed var(--dashed);border-radius:var(--r);padding:15px;min-width:0}
+    .item-header{display:flex;align-items:center;gap:7px;flex-wrap:wrap;line-height:1.45}
+    .item-sub-label{font-size:11px;color:var(--muted);overflow-wrap:anywhere;min-width:0}
+    .status-pill,.expiry,.rank{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 6px;line-height:1.5;border-radius:2px}
+    .status-pill{background:#F0EDE8;color:#6C665D}
+    .s-服用中{color:var(--wine);background:var(--wine-bg)}
+    .s-庫存{color:var(--green);background:var(--green-bg)}
+    .s-已完成{color:#66645F;background:#EFEEEB}
+    .rank{background:var(--wine-bg);color:var(--wine);letter-spacing:.45px}
+    .expiry{color:var(--amber);background:var(--amber-bg)}
+    .expiry.bad{background:var(--danger-bg);color:var(--danger)}
+    .expiry.soon{background:var(--orange-bg);color:var(--orange)}
+    .item-header>.expiry{margin-left:auto}
+    .item-name{font-size:16px;font-weight:650;line-height:1.45;margin:9px 0 12px;color:var(--ink);overflow-wrap:anywhere}
+    .item-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:9px;font-size:12px}
+    .item-meta-grid>div{min-width:0}
+    .meta-label{font-size:10px;color:var(--muted);font-weight:500;display:block;line-height:1.4}
+    .meta-value{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500;overflow-wrap:anywhere;line-height:1.5}
+    .item-routine{font-size:11px;line-height:1.5;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}
+    .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+    .btn-main,.btn-outline{font-size:12px;font-weight:600;min-height:44px;border-radius:var(--r);padding:8px 14px;line-height:1.4;max-width:100%;white-space:normal}
+    .btn-main{background:var(--wine);border:1px solid var(--wine);color:#FFF}
+    .btn-outline{background:transparent;border:1px solid var(--dashed);color:var(--ink)}
+    .btn-outline.danger{color:var(--danger);border-color:#E2C4C4}
+    .btn-main:disabled{background:#E8E5E0;border-color:#E8E5E0;color:#69655D;opacity:1}
+    .compact{width:auto}
+    .count-line{font-size:12px;color:var(--muted);margin-bottom:10px}
+    dialog{width:min(520px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:86vh;max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--dashed);background:var(--surface);border-radius:6px;color:var(--ink);box-shadow:0 16px 50px #35211B22}
+    dialog::backdrop{background:#30291F66}
+    dialog h3{font-size:19px;color:var(--wine);margin:0 0 11px;font-weight:650}
+    dialog p{margin:0 0 12px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    .modal-actions{position:sticky;bottom:-22px;margin:16px -22px -22px;padding:13px 22px;background:var(--surface);z-index:1}
+    .modal-actions .btn-main,.modal-actions .btn-outline{flex:1}
+    .edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+    .edit-fields>label{margin:0}
+    .edit-fields>label.full{grid-column:1/-1}
+    .edit-fields input,.edit-fields select{display:block;margin-top:5px}
+    .edit-fields input[type="date"]{padding-inline:8px}
+    .old-row{display:flex;align-items:center;gap:10px;background:var(--amber-bg);border:1px solid var(--amber-line);padding:12px;border-radius:var(--r);margin:8px 0;color:var(--ink);overflow-wrap:anywhere}
+    @media(min-width:650px){
+      .masthead{padding-top:30px}.brand{font-size:35px}.nav-tabs{margin-top:20px}
+      .review-dashboard{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);align-items:start}
+      .result-list,.stock-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .card{padding:22px}
+    }
+    @media(max-width:430px){
+      .shell{padding-inline:16px}.brand{font-size:29px}.card{padding:17px}
+      .search-controls{grid-template-columns:1fr;gap:9px}.tab-btn{letter-spacing:1.15px}
+      .edit-fields{grid-template-columns:minmax(0,1fr)}
+      .edit-fields>label.full{grid-column:auto}
+      .sync-panel summary{max-width:150px}.sync-content{width:min(324px,calc(100vw - 32px))}
+    }
+    @media(max-width:345px){
+      .shell{padding-inline:12px}.card{padding:14px}.handdrawn-item{padding:12px}.brand{font-size:26px}
+      .tab-btn{letter-spacing:.8px;font-size:10.5px}
+      .sync-panel summary{max-width:138px}.restock-name-row{flex-wrap:wrap}
+      .quantity-deficit{text-align:left}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+  </style>
 </head>
 <body>
-
-    <!-- 頂部標題與同步狀態 -->
-    <div class="container" style="padding-bottom: 0px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent);">VitaVault 2.0</h1>
-            <div id="sync-status" class="sync-badge" role="status" aria-live="polite">載入中...</div>
+  <header class="shell masthead">
+    <div class="brand-row">
+      <h1 class="brand">VitaVault</h1>
+      <details class="sync-panel" id="sync-panel" data-tone="working">
+        <summary aria-label="同步狀態及操作">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="sync-status" class="sync-status" role="status" aria-live="polite">載入中...</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="sync-content">
+          <div id="sync-message" role="status" aria-live="polite"></div>
+          <div class="sync-tools">
+            <button type="button" class="btn-outline" id="sync-refresh">重新載入</button>
+            <button type="button" class="btn-main compact" id="sync-retry" disabled hidden>重試同步</button>
+            <button type="button" class="btn-outline" id="sync-copy" hidden>複製待同步備份</button>
+            <button type="button" class="btn-outline danger" id="sync-discard" hidden>放棄待同步</button>
+          </div>
         </div>
+      </details>
     </div>
-
-    <div class="container" style="padding-top:0;padding-bottom:0">
-      <div class="sync-tools"><button class="btn-outline" id="sync-refresh">重新載入</button><button class="btn-outline" id="sync-retry" disabled>重試同步</button><button class="btn-outline" id="sync-copy" hidden>複製待同步備份</button><button class="btn-outline" id="sync-discard" hidden>放棄待同步</button></div>
-      <div id="sync-message" role="status" aria-live="polite"></div>
-    </div>
-    <!-- 導覽列 -->
-    <div class="nav-tabs">
-        <button class="tab-btn active" onclick="switchTab('search')">REVIEW</button>
-        <button class="tab-btn" onclick="switchTab('home')">RECOMMEND</button>
-        <button class="tab-btn" onclick="switchTab('stock')">LIST</button>
-    </div>
-
-    <div class="container">
-        <!-- 標籤頁 1 (預設)：總覽與搜尋編輯區 -->
-        <div id="tab-search" class="tab-content">
-            <!-- 半年不足需補貨清單專區 -->
-            <div class="card" style="border: 1px solid #dcc9a5; background: #fdf8ee;">
-                <div class="section-title" style="margin-bottom: 12px;">
-                    <span class="section-title-text" style="color: #8a6a35;">半年需求缺口</span>
-                </div>
-                <div class="empty">常態品項・180 天估算；只計有效未開瓶庫存。</div><div id="search-restock-list">檢查中...</div>
-            </div>
-
-            <div class="card"><div class="section-title">效期提醒</div><div id="expiry-list"></div></div><div class="card">
-                <div class="section-title">
-                    <span class="section-title-text">SEARCH & REVIEW</span>
-                </div>
-                <div style="margin-bottom: 15px;">
-                    <label>關鍵字搜尋（可輸入代號、名稱或分類）</label>
-                    <input type="text" id="search-keyword" placeholder="例如：S-001、美白、基礎營養..." oninput="renderSearchList()">
-                </div>
-                <label for="filter">狀態篩選</label><select id="filter" onchange="renderAll()"><option value="">有效品項（搜尋）</option><option>庫存</option><option>服用中</option><option>已完成</option><option>全部</option></select><div id="search-result-list"></div>
-            </div>
+    <div id="demo-notice" class="demo-notice" hidden>目前為離線示範資料，不會連線或修改正式試算表。</div>
+    <nav class="nav-tabs" aria-label="主要分頁">
+      <button type="button" class="tab-btn active" aria-controls="tab-search" aria-current="page" onclick="switchTab('search')">REVIEW</button>
+      <button type="button" class="tab-btn" aria-controls="tab-home" onclick="switchTab('home')">RECOMMEND</button>
+      <button type="button" class="tab-btn" aria-controls="tab-stock" onclick="switchTab('stock')">LIST</button>
+    </nav>
+  </header>
+  <main class="shell">
+    <section id="tab-search" class="tab-content" aria-label="庫存總覽">
+      <div class="review-dashboard">
+        <section class="card">
+          <div class="section-title"><h2>半年需求缺口</h2><span id="restock-count" class="section-meta warning"></span></div>
+          <p class="section-note">常態品項 · 180 天估算 · 未開瓶有效庫存</p>
+          <div id="search-restock-list"><div class="empty">檢查中…</div></div>
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>效期提醒</h2></div>
+          <div id="expiry-list"><div class="empty">檢查中…</div></div>
+        </section>
+      </div>
+      <section class="card">
+        <div class="section-title"><h2>SEARCH &amp; REVIEW</h2><span id="search-count" class="section-meta"></span></div>
+        <div class="search-controls">
+          <div><label for="search-keyword">搜尋品項</label><input type="search" id="search-keyword" placeholder="代號、品名或分類" autocomplete="off" oninput="renderSearchList()"></div>
+          <div><label for="filter">狀態篩選</label><select id="filter" onchange="renderAll()"><option value="">有效品項（搜尋）</option><option>庫存</option><option>服用中</option><option>已完成</option><option>全部</option></select></div>
         </div>
-
-        <!-- 標籤頁 2：智慧推薦區 -->
-        <div id="tab-home" class="tab-content" style="display:none;">
-            <div class="card" style="border: 1.5px solid var(--mj-accent);">
-                <div class="section-title">
-                    <span class="section-title-text">開瓶推薦與庫存檢視</span>
-                </div>
-
-                <!-- 分類下拉選單區 -->
-                <div class="input-row" style="margin-bottom: 15px;">
-                    <div class="col-1">
-                        <label>主分類 (Main Cat)</label>
-                        <select id="home-main-cat" onchange="onMainCatChange()">
-                            <option value="">全部主分類</option>
-                        </select>
-                    </div>
-                    <div class="col-1">
-                        <label>子分類 (Sub Cat)</label>
-                        <select id="home-sub-cat" onchange="renderHomeSection()">
-                            <option value="">全部子分類</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Top 3 推薦區 -->
-                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 20px;">
-                    ■ Top 3 優先開瓶建議
-                </div>
-                <div id="home-top3-list">請先選擇主分類或子分類以檢視推薦...</div>
-
-                <!-- 對應分類庫存清單 -->
-                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 25px;">
-                    ■ 對應庫存品項清單
-                </div>
-                <div id="home-filtered-stock-list">請先選擇主分類或子分類以檢視庫存...</div>
-            </div>
+        <div id="search-result-list" class="result-list"><div class="empty">請輸入關鍵字或選擇狀態。</div></div>
+      </section>
+    </section>
+    <section id="tab-home" class="tab-content" style="display:none" aria-label="開瓶推薦">
+      <section class="card">
+        <div class="section-title"><h2>開瓶推薦與庫存檢視</h2></div>
+        <div class="input-row">
+          <div><label for="home-main-cat">主分類</label><select id="home-main-cat" onchange="onMainCatChange()"><option value="">全部主分類</option></select></div>
+          <div><label for="home-sub-cat">子分類</label><select id="home-sub-cat" onchange="renderHomeSection()"><option value="">全部子分類</option></select></div>
         </div>
+      </section>
+      <section class="card">
+        <div class="section-title"><h2>TOP 3 優先開瓶</h2></div>
+        <p class="section-note">依有效效期由近至遠排列。</p>
+        <div id="home-top3-list" class="stock-list"><div class="empty">檢查中…</div></div>
+      </section>
+      <section class="card">
+        <div class="section-title"><h2>完整庫存</h2><span id="stock-count" class="section-meta"></span></div>
+        <div id="home-filtered-stock-list" class="stock-list"><div class="empty">檢查中…</div></div>
+      </section>
+    </section>
+    <section id="tab-stock" class="tab-content" style="display:none" aria-label="服用管理">
+      <section class="card">
+        <div class="section-title"><h2>目前服用中</h2><span id="active-count" class="section-meta"></span></div>
+        <div id="active-list" class="stock-list"><div class="empty">載入中…</div></div>
+      </section>
+    </section>
+  </main>
+  <dialog id="modal" aria-label="品項管理視窗"></dialog>
+<script>
 
-        <!-- 標籤頁 3：目前服用中 -->
-        <div id="tab-stock" class="tab-content" style="display:none;">
-            <div class="card">
-                <div class="section-title">
-                    <span class="section-title-text">目前服用中清單</span>
-                </div>
-                <div id="active-list">載入中...</div>
-            </div>
-        </div>
-    </div>
-
-<dialog id="modal"></dialog><script>
 'use strict';
 // VitaVault 2.0 — client. No external GAS URL or blind POST.
 const $=id=>document.getElementById(id), statuses=['庫存','服用中','已完成'];
@@ -301,8 +315,20 @@ function validateRows(rows){
   if(r.some(i=>!i.id||!i._token||!['工作表1','歷史封存'].includes(i._source))||new Set(r.map(i=>i.id.toUpperCase())).size!==r.length)throw Error('資料缺少 ID／版本或 ID 重複');
   return r;
 }
-function status(s){$('sync-status').textContent=s}
-function notice(s){$('sync-message').textContent=s}
+let syncForcedOpen=false;
+function status(s){
+  $('sync-status').textContent=s;
+  const panel=$('sync-panel');
+  const tone=/衝突|異常|失敗/.test(s)?'danger':/待同步|待確認|尚有/.test(s)?'warning':/載入中|同步中/.test(s)?'working':/雲端已/.test(s)?'good':'neutral';
+  panel.setAttribute?.('data-tone',tone);
+  if(tone==='danger'||tone==='warning'){if(!panel.open)syncForcedOpen=true;panel.open=true;}
+  else if(tone==='good'&&syncForcedOpen){panel.open=false;syncForcedOpen=false;}
+}
+function notice(s){
+  $('sync-message').textContent=s;
+  // Warning/action feedback stays visible; the normal reload tools are tucked away.
+  if(s&&liveMode&&(!busy||/錯|失敗|異常|不可用|限制|衝突|待同步|保留/.test(s)))$('sync-panel').open=true;
+}
 function rpc(name,...args){
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error('伺服器回應逾時（可能仍在處理，請保留待同步）')),45000);
@@ -334,6 +360,7 @@ function projected(){
 function updateUI(){
   db=projected();ready=true;renderAll();
   $('sync-retry').disabled=busy||!pending||!liveMode||journalError;
+  $('sync-retry').hidden=!pending;
   $('sync-refresh').disabled=busy||!liveMode;
   $('sync-copy').hidden=!pending;
   $('sync-discard').hidden=!pending;
@@ -412,12 +439,12 @@ function demoRows(){
   return [make('S-001','示範 A','P-001','庫存',60,day(35)),make('S-002','示範 A','P-001','服用中',60,day(100)),make('S-003','示範 B','P-002','庫存',90,day(-3)),make('S-004','示範 C','P-003','庫存',30,day(250),{isRoutine:false}),make('S-005','示範 D','P-004','已完成',90,day(250),{endDate:day(-1)})];
 }
 async function init(){
-  if(!liveMode){serverRows=demoRows();status('離線示範');notice('此為模擬資料。正式版請從已部署的 GAS 網頁開啟，不會連線到舊版 API。');updateUI();return}
+  if(!liveMode){$('demo-notice').hidden=false;serverRows=demoRows();status('離線示範');notice('此為模擬資料。正式版請從已部署的 GAS 網頁開啟，不會連線到舊版 API。');updateUI();return}
   try{serverRows=readCache();recoverPending()}catch(e){cacheWarning='本機快取異常，嘗試讀取雲端。'}
   updateUI();await refresh();
   if(pending&&!busy&&!journalError)void syncPending();
 }
-function switchTab(t){tab=t;document.querySelectorAll('.tab-content').forEach(e=>e.style.display=e.id==='tab-'+t?'block':'none');document.querySelectorAll('.tab-btn').forEach((e,i)=>{const a=['search','home','stock'][i]===t;e.classList.toggle('active',a);e.setAttribute('aria-selected',String(a))});renderAll()}
+function switchTab(t){tab=t;document.querySelectorAll('.tab-content').forEach(e=>e.style.display=e.id==='tab-'+t?'block':'none');document.querySelectorAll('.tab-btn').forEach((e,i)=>{const a=['search','home','stock'][i]===t;e.classList.toggle('active',a);if(a)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});renderAll()}
 function opts(id,values,placeholder){let el=$(id),old=el.value;el.replaceChildren(new Option(placeholder,''),...Array.from(new Set(values.filter(Boolean))).sort().map(v=>new Option(v,v)));if([...el.options].some(o=>o.value===old))el.value=old}
 function onMainCatChange(){$('home-sub-cat').value='';renderAll()}
 function renderHomeSection(){renderAll()}
@@ -426,53 +453,83 @@ const empty=s=>'<div class="empty">'+esc(s)+'</div>';
 function put(id,html){$(id).innerHTML=html}
 function expiry(i){const d=days(i.expiry);return d===null?'效期未知':d<0?'已過期':d<=30?'剩餘 '+d+' 天':d<=90?'效期提醒 '+d+' 天':''}
 function expiryBadge(i){const e=expiry(i);return e?'<span class="expiry '+(days(i.expiry)<0?'bad':days(i.expiry)!==null&&days(i.expiry)<=30?'soon':'warn')+'">'+esc(e)+'</span>':''}
+let specialExpanded=false, issuesExpanded=true, expiryExpanded=false;
+function fold(kind,label,count,content,expanded){
+  return '<details class="fold" id="'+kind+'-details"'+(expanded?' open':'')+'><summary><span>'+label+'</span><span class="count">'+count+' 項</span><span class="chevron" aria-hidden="true"></span></summary><div class="fold-content">'+content+'</div></details>';
+}
 function restock(){
+  const specialEl=$('special-details'),issueEl=$('issue-details');
+  if(typeof specialEl?.open==='boolean')specialExpanded=specialEl.open;
+  if(typeof issueEl?.open==='boolean')issuesExpanded=issueEl.open;
   const all=calculateDemand(db), shortage=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need>p.stock).sort((a,b)=>a.stock/a.need-b.stock/b.need||a.i.name.localeCompare(b.i.name));
-  const issues=all.filter(p=>p.problem), special=all.filter(p=>p.nonRoutine);
-  const line=({i,stock,bottles})=>esc(i.name)+' · '+esc(i.subCat)+'<div class="empty">有效庫存 '+stock+' '+esc(i.unit||'單位未填')+'（'+bottles+' 瓶）</div>';
-  put('search-restock-list',(!db.length?empty('尚無資料'):shortage.length?'<div class="empty">'+shortage.length+' 項需補貨（未開瓶庫存）</div>'+shortage.map(p=>'<div class="handdrawn-item restock"><b>'+esc(p.i.name)+'</b><div class="empty">'+esc(p.i.subCat)+'</div><div class="warn">庫存 '+p.stock+' / 需求 '+p.need+' '+esc(p.i.unit||'單位未填')+' · 缺口 '+(p.need-p.stock)+'</div><div class="bar"><span style="width:'+Math.min(100,p.stock/p.need*100)+'%"></span></div><div class="empty">'+p.bottles+' 瓶 · 覆蓋率 '+Math.round(p.stock/p.need*100)+'%</div></div>').join(''):empty(all.some(p=>p.need!==null)?'已設定的常態品項暫無缺口':'無可計算的常態品項'))+
-    (issues.length?'<h4>設定待確認</h4>'+issues.map(p=>'<div class="handdrawn-item"><b>'+line(p)+'</b><div class="bad">'+esc(p.problem)+'</div></div>').join(''):'')+
-    (special.length?'<h4>非常態品項</h4>'+special.map(p=>'<div class="handdrawn-item"><b>'+line(p)+'</b><div class="empty">不估算半年服用天數</div></div>').join(''):''));
+  const issues=all.filter(p=>p.problem),special=all.filter(p=>p.nonRoutine);
+  $('restock-count').textContent=db.length?shortage.length+' 項需補貨':'';
+  const line=p=>'<div class="compact-row"><div class="compact-row-name">'+esc(p.i.name)+'<span class="compact-row-note">'+esc(p.i.subCat)+(p.problem?'<br><span class="bad">'+esc(p.problem)+'</span>':'')+'</span></div><div class="side"><span>庫存 '+p.stock+' '+esc(p.i.unit||'單位未填')+'</span><br><span>'+p.bottles+' 瓶</span></div></div>';
+  const shortageHTML=shortage.map(p=>{
+    const pct=Math.min(100,Math.round(100*p.stock/p.need)),unit=esc(p.i.unit||'單位未填');
+    return '<article class="restock-item"><div class="restock-cat">'+esc(p.i.subCat||p.i.mainCat||'未分類')+'</div><div class="restock-name-row"><strong>'+esc(p.i.name)+'</strong><span class="quantity-deficit">缺口 '+(p.need-p.stock)+' '+unit+'</span></div><div class="bar" role="progressbar" aria-label="需求覆蓋率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><div class="restock-foot"><span>庫存 '+p.stock+' / 需求 '+p.need+' '+unit+'</span><span>'+p.bottles+' 瓶 · '+pct+'%</span></div></article>';
+  }).join('');
+  put('search-restock-list',(!db.length?empty('尚無資料'):shortage.length?'<div class="restock-list">'+shortageHTML+'</div>':empty(all.some(p=>p.need!==null)?'已設定的常態品項暫無缺口':'無可計算的常態品項'))+
+    (issues.length?fold('issue','設定待確認',issues.length,issues.map(line).join(''),issuesExpanded):'')+
+    (special.length?fold('special','非常態品項',special.length,'<div class="empty">不估算半年服用天數</div>'+special.map(line).join(''),specialExpanded):''));
+}
+function renderExpiry(){
+  const old=$('expiry-details');if(typeof old?.open==='boolean')expiryExpanded=old.open;
+  const ex=db.filter(i=>i.status!=='已完成'&&(days(i.expiry)===null||days(i.expiry)<=90)).sort(cmp);
+  const counts=[ex.filter(i=>days(i.expiry)!==null&&days(i.expiry)<0).length,ex.filter(i=>days(i.expiry)!==null&&days(i.expiry)>=0&&days(i.expiry)<=30).length,ex.filter(i=>days(i.expiry)!==null&&days(i.expiry)>30).length,ex.filter(i=>days(i.expiry)===null).length];
+  const labels=['已過期','30 天內到期','31–90 天到期','效期未知'];
+  const metric=(n,j)=>'<div class="expiry-metric '+(n&&j===0?'is-expired':n&&j===1?'is-soon':'')+'"><span class="metric-label">'+labels[j]+'</span><span class="metric-value">'+n+'</span><span class="metric-unit">瓶</span></div>';
+  const row=i=>'<div class="compact-row"><div class="compact-row-name">'+esc(i.name)+'<span class="compact-row-note">'+esc(i.id)+' · '+esc(iso(i.expiry)||'未記錄')+'</span></div><div class="side">'+expiryBadge(i)+'</div></div>';
+  put('expiry-list',db.length?'<div class="expiry-grid">'+counts.map(metric).join('')+'</div>'+(ex.length?fold('expiry','查看效期清單',ex.length,ex.map(row).join(''),expiryExpanded):'<div class="empty">目前無效期提醒</div>'):empty('尚無資料'));
 }
 const disabled=()=>busy||!!pending||journalError;
 function card(i,mode,rank){
-  const idx=db.indexOf(i), active=db.some(x=>x.id!==i.id&&x.status==='服用中'&&key(x)===key(i));
-  const open=eligible(i), disable=disabled()?' disabled':'';
-  return '<div class="handdrawn-item"><div class="item-header">'+(rank?'<span class="rank">TOP '+rank+'</span>':'')+'<span class="status-pill '+(statuses.includes(i.status)?'s-'+i.status:'')+'">'+esc(i.status||'未設定')+'</span><span class="item-sub-label">'+esc(i.id)+' · '+esc(i.subCat)+'</span>'+expiryBadge(i)+'</div><div class="item-name">'+esc(i.name)+'</div>'+
-  '<div class="item-meta-row">原始容量：'+esc(i.totalQty)+' '+esc(i.unit)+' ｜效期：'+esc(iso(i.expiry)||'未記錄')+'</div>'+
-  (num(i.totalQty)===null?'<div class="bad">容量資料異常</div>':'')+
-  '<div class="empty">'+(routine(i.isRoutine)===true?'常態':routine(i.isRoutine)===false?'非常態':'常態未設定')+' · '+esc(i.freq||'頻率未填')+' · 每次 '+esc(i.dose===''||i.dose==null?'未填':i.dose)+' '+esc(i.unit)+'</div>'+
-  (i.status==='服用中'?'<div class="empty">開瓶：'+esc(iso(i.startDate)||'未記錄')+(days(i.startDate)!==null&&days(i.startDate)<=0?'｜已開瓶 '+(-days(i.startDate))+' 天':'')+'</div>':'')+
-  (i.status==='已完成'?'<div class="empty">結案：'+esc(iso(i.endDate)||'未記錄')+'</div>':'')+
-  (mode==='open'&&active?'<div class="warn">已有同產品服用中</div>':'')+
-  '<div class="actions">'+(mode==='open'?'<button class="btn-main compact" data-action="open" data-i="'+idx+'" '+(!open||disabled()?'disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>':'<button class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>'+(i.status==='服用中'?'<button class="btn-main compact" data-action="complete" data-i="'+idx+'"'+disable+'>完成服用</button>':''))+'</div></div>';
+  const idx=db.indexOf(i),active=db.some(x=>x.id!==i.id&&x.status==='服用中'&&key(x)===key(i));
+  const open=eligible(i),disable=disabled()?' disabled':'';
+  const state='<span class="status-pill '+(statuses.includes(i.status)?'s-'+i.status:'')+'">'+esc(i.status||'未設定')+'</span>';
+  const meta=(label,value)=>'<div><span class="meta-label">'+label+'</span><span class="meta-value">'+esc(value)+'</span></div>';
+  const routineText=routine(i.isRoutine)===true?'常態':routine(i.isRoutine)===false?'非常態':'常態未設定';
+  let extra='';
+  if(i.status==='服用中'){
+    extra=meta('開瓶日期',iso(i.startDate)||'未記錄')+meta('已開瓶',days(i.startDate)!==null&&days(i.startDate)<=0?(-days(i.startDate))+' 天':'未記錄');
+  }else if(i.status==='已完成'){
+    extra=meta('結案日期',iso(i.endDate)||'未記錄');
+  }
+  return '<article class="handdrawn-item"><div class="item-header">'+(rank?'<span class="rank">TOP '+rank+'</span>':state)+'<span class="item-sub-label">'+esc(i.id)+' · '+esc(i.subCat)+'</span>'+expiryBadge(i)+'</div><div class="item-name">'+esc(i.name)+'</div>'+
+  '<div class="item-meta-grid">'+meta('原始容量',str(i.totalQty)+(str(i.unit)?' '+str(i.unit):''))+meta('到期日期',iso(i.expiry)||'未記錄')+extra+'</div>'+
+  (num(i.totalQty)===null?'<div class="bad-note">容量資料異常</div>':'')+
+  '<div class="item-routine">'+routineText+' · '+esc(i.freq||'頻率未填')+' · 每次 '+esc(i.dose===''||i.dose==null?'未填':i.dose)+' '+esc(i.unit)+'</div>'+
+  (mode==='open'&&active?'<div class="warn-note">已有同產品服用中</div>':'')+
+  '<div class="actions">'+(mode==='open'?'<button type="button" class="btn-main compact" data-action="open" data-i="'+idx+'" '+(!open||disabled()?'disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>':'<button type="button" class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>'+(i.status==='服用中'?'<button type="button" class="btn-main compact" data-action="complete" data-i="'+idx+'"'+disable+'>完成服用</button>':''))+'</div></article>';
 }
 function renderAll(){
   if(!ready)return;
   if(tab==='search'){
     restock();
-    const ex=db.filter(i=>i.status!=='已完成'&&(days(i.expiry)===null||days(i.expiry)<=90)).sort(cmp);
-    put('expiry-list',ex.map(i=>'<div class="item-meta-row"><span>'+esc(i.id)+' '+esc(i.name)+'</span>'+expiryBadge(i)+'</div>').join('')||empty('無效期提醒'));
+    renderExpiry();
     let q=$('search-keyword').value.trim().toLowerCase(),f=$('filter').value;
     const rank=i=>{let id=i.id.toLowerCase(),n=q.replace(/^#/,'');if(id===q)return 0;if(/^\d+$/.test(n)&&Number(id.match(/\d+$/)?.[0])===Number(n))return 1;if(i.name.toLowerCase()===q)return 2;if(i.name.toLowerCase().includes(q))return 3;return [id,i.mainCat,i.subCat,i.status].some(v=>str(v).toLowerCase().includes(n))?4:99};
     const rows=db.filter(i=>(f==='全部'||(f?i.status===f:i.status!=='已完成'))&&(!q||rank(i)<99)).sort((a,b)=>rank(a)-rank(b)||(f==='已完成'?str(b.endDate).localeCompare(str(a.endDate)):cmp(a,b))||a.id.localeCompare(b.id));
-    put('search-result-list',!q&&!f?empty('請輸入關鍵字以檢視品項'):rows.map(i=>card(i,'edit')).join('')||empty('找不到符合品項'));
+    $('search-count').textContent=!q&&!f?'':rows.length+' 項';
+    put('search-result-list',!q&&!f?empty('請輸入關鍵字或選擇狀態。'):rows.map(i=>card(i,'edit')).join('')||empty('找不到符合品項'));
   }else if(tab==='home'){
     const live=db.filter(i=>i.status!=='已完成');
     opts('home-main-cat',live.map(i=>i.mainCat),'全部主分類');const m=$('home-main-cat').value;
     opts('home-sub-cat',live.filter(i=>!m||i.mainCat===m).map(i=>i.subCat),'全部子分類');
     const sub=$('home-sub-cat').value,stock=live.filter(i=>i.status==='庫存'&&(!m||i.mainCat===m)&&(!sub||i.subCat===sub)).sort(cmp);
     put('home-top3-list',stock.filter(eligible).slice(0,3).map((i,j)=>card(i,'open',j+1)).join('')||empty('無可推薦庫存'));
+    $('stock-count').textContent=stock.length+' 瓶';
     put('home-filtered-stock-list',stock.map(i=>card(i,'open')).join('')||empty('無庫存'));
   }else{
     const list=db.filter(i=>i.status==='服用中').sort((a,b)=>(iso(a.startDate)||'9999').localeCompare(iso(b.startDate)||'9999')||cmp(a,b));
-    put('active-list',list.length?'<div class="empty">共 '+list.length+' 瓶</div>'+list.map(i=>card(i,'edit')).join(''):empty('目前無服用中品項'));
+    $('active-count').textContent=list.length+' 瓶';
+    put('active-list',list.length?list.map(i=>card(i,'edit')).join(''):empty('目前無服用中品項'));
   }
 }
 function modal(html,fn,confirmLabel='確認'){
   const d=$('modal');if(d.open)d.close();
   d.innerHTML=html+'<div class="actions modal-actions"><button class="btn-outline" id="cancel">取消</button><button class="btn-main compact" id="confirm">'+esc(confirmLabel)+'</button></div>';
-  d.showModal();$('cancel').onclick=()=>d.close();
+  d.showModal();d.scrollTop=0;$('cancel').onclick=()=>d.close();
   $('confirm').onclick=()=>{const result=fn();if(result!==false&&d.open)d.close()};
 }
 function openItem(i,patch={}){
@@ -490,9 +547,9 @@ function edit(i){
   if(disabled())return;
   let routineVal=routine(i.isRoutine), oldStatus=i.status;
   modal('<h3>編輯 '+esc(i.id)+'</h3><p class="empty">產品代號：'+esc(i.productId||'未設定，暫用品名及分類識別')+'（由試算表管理）</p>'+
-    fields.map(([k,l,t])=>'<label>'+esc(l)+'<input id="f-'+k+'" type="'+t+'" '+(t==='number'?'min="0" step="'+(k==='dose'?'any':'1')+'"':'')+' value="'+esc(t==='date'?iso(i[k]):i[k])+'"></label>').join('')+
+    '<div class="edit-fields">'+fields.map(([k,l,t])=>'<label'+(['name','freq'].includes(k)?' class="full"':'')+'>'+esc(l)+'<input id="f-'+k+'" type="'+t+'" '+(t==='number'?'min="0" step="'+(k==='dose'?'any':'1')+'"':'')+' value="'+esc(t==='date'?iso(i[k]):i[k])+'"></label>').join('')+
     '<label>常態設定<select id="f-isRoutine"><option value="" '+(routineVal===null?'selected':'')+'>未設定</option><option value="true" '+(routineVal===true?'selected':'')+'>常態</option><option value="false" '+(routineVal===false?'selected':'')+'>非常態</option></select></label>'+
-    '<label>狀態<select id="f-status">'+(!statuses.includes(oldStatus)?'<option disabled selected value="">請選擇</option>':'')+statuses.map(s=>'<option '+(s===oldStatus?'selected':'')+'>'+s+'</option>').join('')+'</select></label>',
+    '<label>狀態<select id="f-status">'+(!statuses.includes(oldStatus)?'<option disabled selected value="">請選擇</option>':'')+statuses.map(s=>'<option '+(s===oldStatus?'selected':'')+'>'+s+'</option>').join('')+'</select></label></div>',
     ()=>{
       let p=Object.fromEntries(fields.map(([k])=>[k,$('f-'+k).value.trim()]));
       const r=$('f-isRoutine').value;
@@ -530,6 +587,7 @@ $('sync-copy').addEventListener('click',copyPending);
 $('sync-discard').addEventListener('click',discardPending);
 window.addEventListener('storage',e=>{if(liveMode&&!busy&&e.key?.startsWith(prefix+'pending:')){recoverPending();updateUI();status(pending?'待同步（其他分頁）':'請重新整理雲端');}});
 window.addEventListener('load',init);
+
 
 </script>
 </body>
