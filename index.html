@@ -4,7 +4,7 @@
     <link rel="apple-touch-icon" href="2icon.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VitaVault 2.0</title>
+    <title>VitaVault 2.0.1</title>
     <style>
         :root {
             --mj-bg: #f6f5f0;           
@@ -140,6 +140,18 @@
         .s-已完成 { color:#71675c; border-color:#c8bfb3; background:#f3efe9; }
         .restock-item { background:#fdf8ee!important; border-color:#dfbe94!important; }
         .restock-subtitle { color:#7f0019; font-size:12px; font-weight:700; margin:18px 0 8px; }
+        /* 2.0.1: REVIEW first, optional replenishment panel */
+        .restock-panel { background:#fdf8ee; border:1px solid var(--mj-border); padding:0; }
+        .restock-panel summary { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:16px 20px; cursor:pointer; list-style:none; color:var(--mj-accent); font-size:14px; font-weight:700; }
+        .restock-panel summary::-webkit-details-marker { display:none; }
+        .restock-panel summary::after { content:""; width:7px; height:7px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); margin:0 2px 4px 2px; flex-shrink:0; }
+        .restock-panel[open] summary::after { transform:rotate(225deg); margin-bottom:0; }
+        .restock-panel summary:focus-visible { outline:2px solid var(--mj-accent); outline-offset:2px; }
+        .restock-summary { color:#766f66; font-size:11px; font-weight:400; margin-left:auto; }
+        .restock-body { padding:0 16px 16px; border-top:1px dashed var(--mj-border); }
+        .restock-body .handdrawn-item:last-child { margin-bottom:0; }
+        .quick-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+        .quick-actions .btn-accent { background:var(--mj-accent); color:#fff; }
         .edit-box { margin-top:15px; padding-top:15px; border-top:1px dashed var(--mj-border); }
         .edit-box .input-row { align-items:start; }
         .editor-actions { margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
@@ -186,20 +198,12 @@
     <div class="container">
         <!-- 標籤頁 1 (預設)：總覽與搜尋編輯區 -->
         <div id="tab-search" class="tab-content">
-            <!-- 半年不足需補貨清單專區 -->
-            <div class="card" style="border: 1.5px solid #c62828; background: #fffdfd;">
-                <div class="section-title" style="margin-bottom: 12px;">
-                    <span class="section-title-text" style="color: #c62828;">半年需求缺口（依品項 · 180 天）</span>
-                </div>
-                <div id="search-restock-list">尚未連線</div>
-            </div>
-
             <div class="card">
                 <div class="section-title">
                     <span class="section-title-text">SEARCH & REVIEW</span>
                 </div>
                 <div style="margin-bottom: 15px;">
-                    <label>關鍵字搜尋（可輸入代號、名稱或分類）</label>
+                    <label for="search-keyword">關鍵字搜尋（可輸入代號、名稱或分類）</label>
                     <input type="text" id="search-keyword" placeholder="例如：S-001、美白、基礎營養..." oninput="renderSearchList()">
                 </div>
                 <div style="margin-bottom:15px">
@@ -211,6 +215,14 @@
                 </div>
                 <div id="search-result-list"></div>
             </div>
+            <!-- Replenishment is a secondary, initially collapsed section. -->
+            <details class="card restock-panel" id="restock-panel">
+                <summary><span class="section-title-text">半年需求缺口</span><span class="restock-summary" id="restock-summary">尚未連線</span></summary>
+                <div class="restock-body">
+                    <p class="muted">依主分類＋子分類 · 180 天・常態有效未開瓶庫存</p>
+                    <div id="search-restock-list">尚未連線</div>
+                </div>
+            </details>
         </div>
 
         <!-- 標籤頁 2：智慧推薦區 -->
@@ -304,26 +316,61 @@ function latestSettings(g){
   const stamp=x=>[x.updatedAt,x.endDate,x.buyDate].map(v=>Date.parse(v)).find(Number.isFinite)??0;
   const max=Math.max(...g.map(stamp));return g.filter(x=>stamp(x)===max);
 }
+// 2.0.1: replenishment group identity is separate from product identity key().
+// Both classifications are required; never combine unrelated missing classifications.
+function categoryKey(i){
+  return str(i.mainCat)&&str(i.subCat)?JSON.stringify(['category',str(i.mainCat),str(i.subCat)]):JSON.stringify(['unclassified',key(i)]);
+}
+function groupBy(rows,getKey){
+  const map=new Map();
+  for(const i of rows){const k=getKey(i);if(!map.has(k))map.set(k,[]);map.get(k).push(i)}
+  return [...map.values()];
+}
+function demandRecord(settings,stockRows,kind){
+  const i=settings[0];
+  const units=new Set([...settings,...stockRows].map(x=>str(x.unit)));
+  const names=[...new Set(settings.map(x=>str(x.name)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+  const stock=stockRows.reduce((a,x)=>a+num(x.totalQty),0);
+  const record={i,kind,names,stock,bottles:stockRows.length,unit:units.size===1?[...units][0]:'',need:null,problem:'',nonRoutine:kind==='special'};
+  if(!Number.isSafeInteger(stock)){record.problem='庫存合計超出安全數值範圍';return record}
+  if(units.size>1){record.problem='計量單位不一致（含部分未填），請先核對';return record}
+  // All-blank legacy units remain explicitly unknown, never infer "粒".
+  if(kind==='special')return record;
+  if(!str(i.mainCat)||!str(i.subCat)){record.problem='主分類或子分類未填，暫不合併計算';return record}
+  if(settings.some(x=>routine(x.isRoutine)===null)){record.problem='常態設定未填寫，請先核對';return record}
+  const values=settings.map(x=>{const f=frequency(x.freq),d=dose(x.dose);return f===null||d===null?null:[f,d]});
+  if(values.some(v=>v===null)){record.problem='頻率或每次數量未設定／格式不符';return record}
+  if(new Set(values.map(v=>JSON.stringify(v))).size>1){record.problem='同子分類的頻率或每次數量不一致，請先核對';return record}
+  const n=Math.ceil(values[0][0]*values[0][1]*180);
+  if(!Number.isSafeInteger(n)||n<=0){record.problem='需求數值超出範圍';return record}
+  record.need=n;return record;
+}
 function calculateDemand(rows){
-  return groupRows(rows).map(g=>{
-    const setting=latestSettings(g), i=setting[0];
-    const stockRows=g.filter(eligible), units=new Set([...setting,...stockRows].map(x=>str(x.unit)));
-    const r=setting.map(x=>routine(x.isRoutine)), types=new Set(r);
-    const record={i,stock:stockRows.reduce((a,x)=>a+num(x.totalQty),0),bottles:stockRows.length,need:null,problem:'',nonRoutine:false};
-    // Units missing across all rows are allowed for legacy compatibility; do not invent unit.
-    if(!Number.isSafeInteger(record.stock)){record.problem='庫存合計超出安全數值範圍';return record}
-    if(units.size>1){record.problem='計量單位不一致，請先核對';return record}
-    const specs=new Set([...setting,...stockRows].map(x=>str(x.name)));
-    if(specs.size>1&&str(i.productId)){record.problem='同產品代號的品名不一致，請核對產品規格';return record}
-    if(types.size>1||r[0]===null){record.problem='常態設定未填寫或不一致';return record}
-    if(r[0]===false){record.nonRoutine=true;return record}
-    const values=setting.map(x=>{const f=frequency(x.freq),d=dose(x.dose);return f===null||d===null?null:[f,d]});
-    if(values.some(v=>v===null)){record.problem='頻率或每次數量未設定／格式不符';return record}
-    if(new Set(values.map(v=>JSON.stringify(v))).size>1){record.problem='同產品頻率或每次數量不一致';return record}
-    const n=Math.ceil(values[0][0]*values[0][1]*180);
-    if(!Number.isSafeInteger(n)){record.problem='需求數值超出範圍';return record}
-    record.need=n;return record;
-  });
+  const result=[];
+  for(const g of groupBy(rows,categoryKey)){
+    // Start from each product's current settings, or its latest archived snapshot.
+    // Special-only products do not erase the routine demand of other products.
+    const perProduct=groupBy(g,key).map(latestSettings);
+    const candidates=perProduct.flat().filter(x=>routine(x.isRoutine)!==false);
+    const current=candidates.filter(x=>x._source==='工作表1'&&x.status!=='已完成');
+    const routineSettings=current.length?current:candidates.length?latestSettings(candidates):[];
+    if(routineSettings.length){
+      // Unknown routine rows are not added to stock. Their settings block the
+      // category calculation, preventing a false numeric shortfall.
+      const stockRows=g.filter(x=>eligible(x)&&routine(x.isRoutine)===true);
+      const record=demandRecord(routineSettings,stockRows,'category');
+      record.historyOnly=!current.length;
+      if(record.historyOnly)record.names=[...new Set(candidates.map(x=>str(x.name)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+      result.push(record);
+    }
+    // Special/non-routine bottles never supplement routine inventory.
+    // Display by product, including an archived-only product's latest special setting.
+    for(const settings of perProduct){
+      const special=settings.filter(x=>routine(x.isRoutine)===false);
+      if(special.length)result.push(demandRecord(special,special.filter(eligible),'special'));
+    }
+  }
+  return result;
 }
 let db=[], tab='search', pending=null, busy=false, authenticated=false, connected=false, journalError=false, apiKey='', prefix='', remember=false, cacheAvailable=false;
 const baseKey='VitaVault2GitHub:'+GAS_URL+':';
@@ -510,25 +557,36 @@ function put(id,html){$(id).innerHTML=html}
 function expiry(i){const d=days(i.expiry);return d===null?'效期未知':d<0?'已過期':d<=30?'剩餘 '+d+' 天':d<=90?'效期提醒 '+d+' 天':''}
 function expiryBadge(i){const e=expiry(i);return e?'<span class="'+(days(i.expiry)<0?'bad':'warn')+'">'+esc(e)+'</span>':''}
 function renderRestockAlerts(){
-  if(!cacheAvailable){put('search-restock-list',empty('連線後顯示半年需求'));return}
-  const all=calculateDemand(db), shortage=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need>p.stock).sort((a,b)=>a.stock/a.need-b.stock/b.need||a.i.name.localeCompare(b.i.name));
-  const issues=all.filter(p=>p.problem), special=all.filter(p=>p.nonRoutine);
-  const line=p=>'<div class="item-header"><span class="item-sub-label">'+esc(p.i.subCat||'未分類')+'</span><div class="item-name">'+esc(p.i.name)+'</div></div>';
-  const stock=p=>'有效未開瓶 '+p.stock+' '+esc(p.i.unit||'單位未填')+'（'+p.bottles+' 瓶）';
-  put('search-restock-list',(!db.length?empty('尚無資料'):shortage.length?shortage.map(p=>'<div class="handdrawn-item restock-item"><span class="status-pill s-需補貨">需補貨</span>'+line(p)+'<div class="item-meta-row"><span>庫存 '+p.stock+' / 需求 '+p.need+' '+esc(p.i.unit||'單位未填')+'</span><strong class="bad">缺口 '+(p.need-p.stock)+'</strong></div><div class="muted">'+p.bottles+' 瓶有效未開瓶庫存</div></div>').join(''):empty(all.some(p=>p.need!==null)?'已設定的常態品項暫無缺口':'無可計算的常態品項'))+
-    (issues.length?'<div class="restock-subtitle">設定待確認</div>'+issues.map(p=>'<div class="handdrawn-item">'+line(p)+'<div class="bad">'+esc(p.problem)+'</div><div class="muted">請核對試算表設定；暫不計入需求缺口。</div></div>').join(''):'')+
+  if(!cacheAvailable){$('restock-summary').textContent='尚未連線';put('search-restock-list',empty('連線後顯示半年需求'));return}
+  const all=calculateDemand(db), shortage=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need>p.stock).sort((a,b)=>a.stock/a.need-b.stock/b.need||str(a.i.subCat).localeCompare(str(b.i.subCat),'zh-Hant'));
+  const issues=all.filter(p=>p.problem), special=all.filter(p=>p.nonRoutine&&!p.problem);
+  const noUnit=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need!==null&&!p.unit);
+  const parts=[];
+  if(shortage.length)parts.push(shortage.length+' 類需補貨');
+  if(issues.length)parts.push(issues.length+' 項待確認');
+  if(noUnit.length&&!shortage.length)parts.push(noUnit.length+' 類單位未填');
+  $('restock-summary').textContent=parts.join(' · ')||(all.some(p=>p.need!==null)?'暫無缺口':db.length?'無可計算常態':'尚無資料');
+  const name=p=>p.kind==='category'?(str(p.i.subCat)||'子分類未填'):(str(p.i.name)||'品名未填');
+  const label=p=>p.kind==='category'?(str(p.i.mainCat)||'主分類未填'):[p.i.mainCat,p.i.subCat].filter(Boolean).join(' · ')||'未分類';
+  const line=p=>'<div class="item-header"><span class="item-sub-label">'+esc(label(p))+'</span><div class="item-name">'+esc(name(p))+'</div></div>';
+  const products=p=>p.kind==='category'&&p.names.length?'<div class="muted">'+(p.historyOnly?'歷史品項：':'所屬品項：')+esc(p.names.join('、'))+(p.historyOnly?'（依最近歷史設定）':'')+'</div>':'';
+  const stock=p=>'有效未開瓶 '+p.stock+' '+esc(p.unit||'單位未填')+'（'+p.bottles+' 瓶）';
+  put('search-restock-list',(!db.length?empty('尚無資料'):shortage.length?shortage.map(p=>'<div class="handdrawn-item restock-item"><span class="status-pill s-需補貨">需補貨</span>'+line(p)+'<div class="item-meta-row"><span>庫存 '+p.stock+' / 需求 '+p.need+' '+esc(p.unit||'單位未填')+'</span><strong class="bad">缺口 '+(p.need-p.stock)+'</strong></div><div class="muted">'+p.bottles+' 瓶有效未開瓶庫存</div>'+products(p)+(p.unit?'':'<div class="warn">計量單位未填，請核對同子分類品項規格。</div>')+'</div>').join(''):empty(all.some(p=>p.need!==null)?'已設定的常態子分類暫無缺口':'無可計算的常態子分類'))+
+    (noUnit.some(p=>p.stock>=p.need)?'<div class="warn">單位未填的分類（庫存暫無缺口）：'+esc(noUnit.filter(p=>p.stock>=p.need).map(p=>[p.i.mainCat,p.i.subCat].filter(Boolean).join(' · ')).join('、'))+'。請核對規格。</div>':'')+
+    (issues.length?'<div class="restock-subtitle">設定待確認</div>'+issues.map(p=>'<div class="handdrawn-item">'+line(p)+products(p)+'<div class="bad">'+esc(p.problem)+'</div><div class="muted">請核對試算表設定；暫不計入需求缺口。</div></div>').join(''):'')+
     (special.length?'<div class="restock-subtitle">非常態品項</div>'+special.map(p=>'<div class="handdrawn-item">'+line(p)+'<div class="item-meta-row">'+stock(p)+'</div><div class="muted">不估算半年需求</div></div>').join(''):''));
 }
 function card(i,mode,rank){
-  const idx=db.indexOf(i), open=eligible(i), same=db.some(x=>x.id!==i.id&&x.status==='服用中'&&key(x)===key(i)), disable=disabled()?' disabled':'';
-  const controls=mode==='open'?'<button type="button" class="btn-outline" data-action="open" data-i="'+idx+'"'+(!open||disabled()?' disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>':
-    '<button type="button" class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>';
+  const idx=db.indexOf(i), open=eligible(i), same=db.some(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(i)), disable=disabled()?' disabled':'';
+  const editButton='<button type="button" class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>';
+  const openButton='<button type="button" class="btn-outline btn-accent" data-action="open" data-i="'+idx+'"'+(!open||disabled()?' disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>';
+  const controls=mode==='open'?openButton:mode==='review'&&i.status==='庫存'&&i._source==='工作表1'?'<span class="quick-actions">'+editButton+openButton+'</span>':editButton;
   return '<div class="handdrawn-item" data-card="'+idx+'"><div class="item-header">'+(rank?'<span class="item-sub-label">TOP '+rank+'</span>':'')+'<span class="status-pill '+(statuses.includes(i.status)?'s-'+i.status:'')+'">'+esc(i.status||'未設定')+'</span><span class="item-sub-label">'+esc(i.id)+' · '+esc(i.subCat||'未分類')+'</span><div class="item-name">'+esc(i.name)+'</div></div>'+
     '<div class="item-meta-row"><span>原始容量: '+esc(str(i.totalQty)===''?'未記錄':i.totalQty)+' '+esc(i.unit)+' ｜到期: '+esc(iso(i.expiry)||'未記錄')+'</span>'+controls+'</div>'+
     '<div class="item-meta-row"><span>'+esc(i.freq||'頻率未填')+' · 每次 '+esc(str(i.dose)===''?'未填':i.dose)+' '+esc(i.unit)+' · '+(routine(i.isRoutine)===true?'常態':routine(i.isRoutine)===false?'非常態':'常態未設定')+'</span>'+expiryBadge(i)+'</div>'+
     (i.status==='服用中'?'<div class="item-meta-row"><span>開瓶: '+esc(iso(i.startDate)||'未記錄')+'</span><button type="button" class="btn-outline" data-action="complete" data-i="'+idx+'"'+disable+'>完成服用</button></div>':'')+
     (i.status==='已完成'?'<div class="muted">結案: '+esc(iso(i.endDate)||'未記錄')+'</div>':'')+
-    (mode==='open'&&same?'<div class="warn">已有同產品服用中，開瓶時可選擇結案。</div>':'')+
+    ((mode==='open'||mode==='review'&&i.status==='庫存')&&same?'<div class="warn">已有同產品服用中，開瓶時可選擇結案。</div>':'')+
     '<div class="edit-box" data-editor hidden></div></div>';
 }
 function renderSearchList(){
@@ -536,7 +594,7 @@ function renderSearchList(){
   const q=$('search-keyword').value.trim().toLowerCase(), f=$('search-filter').value;
   const rank=i=>{const id=i.id.toLowerCase(),n=q.replace(/^#/,'');if(id===q)return 0;if(/^\d+$/.test(n)&&Number(id.match(/\d+$/)?.[0])===Number(n))return 1;if(i.name.toLowerCase()===q)return 2;if(i.name.toLowerCase().includes(q))return 3;return [id,i.mainCat,i.subCat,i.status,i.productId].some(v=>str(v).toLowerCase().includes(n))?4:99};
   const rows=db.filter(i=>(f==='全部'||(f?i.status===f:i.status!=='已完成'))&&(!q||rank(i)<99)).sort((a,b)=>rank(a)-rank(b)||(f==='已完成'?str(b.endDate).localeCompare(str(a.endDate)):cmp(a,b))||a.id.localeCompare(b.id));
-  put('search-result-list',!q&&!f?empty('請輸入關鍵字以檢視品項，或選擇狀態'):rows.map(i=>card(i,'edit')).join('')||empty('找不到符合品項'));
+  put('search-result-list',!q&&!f?empty('請輸入關鍵字以檢視品項，或選擇狀態'):rows.map(i=>card(i,'review')).join('')||empty('找不到符合品項'));
 }
 function renderHomeSection(){
   const live=db.filter(i=>i.status!=='已完成');
@@ -561,7 +619,7 @@ function openItem(i,patch={}){
   const target={...i,...patch,status:'庫存',_source:'工作表1'};
   if(!eligible(target)){alert('容量或效期不符合開瓶條件');return false}
   const old=db.filter(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(target));
-  const apply=ids=>{const ok=commit([makeChange(i,{...patch,status:'服用中',startDate:(patch.startDate&&patch.startDate!==i.startDate)?patch.startDate:today(),endDate:''}),...old.filter(x=>ids.includes(x.id)).map(x=>makeChange(x,{status:'已完成',endDate:today()}))],{id:i.id,activeIds:old.map(x=>x.id)});if(ok)switchTab('stock');return ok};
+  const apply=ids=>{const ok=commit([makeChange(i,{...patch,status:'服用中',startDate:(patch.startDate&&patch.startDate!==i.startDate)?patch.startDate:today(),endDate:''}),...old.filter(x=>ids.includes(x.id)).map(x=>makeChange(x,{status:'已完成',endDate:today()}))],{id:i.id,activeIds:old.map(x=>x.id)});if(ok&&tab!=='search')switchTab('stock');return ok};
   modal('<h3>開瓶確認</h3><p>'+esc(i.id)+' · '+esc(target.name)+'</p>'+(old.length?'<p>請勾選要結案的同產品舊瓶，未勾選者繼續保留。</p>'+old.map((x,j)=>'<label class="check-label"><input type="checkbox" data-old="'+j+'"> '+esc(x.id)+' '+esc(x.name)+'｜'+esc(x.startDate)+'</label>').join(''):'<p>目前沒有同產品的服用中舊瓶。</p>'),()=>apply([...$('vv-dialog').querySelectorAll('[data-old]:checked')].map(e=>old[Number(e.dataset.old)].id)),'確認開瓶');
   return false;
 }
