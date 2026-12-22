@@ -4,15 +4,15 @@
     <link rel="apple-touch-icon" href="2icon.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VitaVault 2.0</title>
+    <title>VitaVault</title>
     <style>
         :root {
-            --mj-bg: #f5f4f1;           
-            --mj-card-bg: #fcfaf7;      
+            --mj-bg: #f6f5f0;           
+            --mj-card-bg: #fdfaf5;      
             --mj-input-bg: #ffffff;     
             --mj-text-main: #333333;    
             --mj-text-sub: #7f7f7f;     
-            --mj-border: #d6cfc4;       
+            --mj-border: #d1c7b7;       
             --mj-accent: #7f0019;          
             --mj-radius: 2px;
         }  
@@ -27,11 +27,9 @@
             border: 1px solid #eee; 
             border-radius: 8px; 
             padding: 6px; 
-            margin: 15px;
+            margin: 15px auto;
             box-shadow: 0 2px 5px rgba(0,0,0,0.03);
             max-width: 480px;
-            margin-left: auto;
-            margin-right: auto;
         }
 
         .tab-btn { 
@@ -66,9 +64,9 @@
         }
 
         /* 核心組件樣式 */
-        .container { width: 100%; max-width: 480px; margin: 0 auto; padding: 12px 15px 64px; }
-        .card { background: #ffffff; border: 1px solid #e0e0e0; border-radius: 2px; padding: 21px; margin-bottom: 20px; box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.025); }
-        .section-title { font-size: 14px; font-weight: 700; margin-bottom: 17px; color: #333; display: flex; align-items: center; justify-content: space-between; }
+        .container { width: 100%; max-width: 480px; margin: 0 auto; padding: 15px 15px 100px; }
+        .card { background: #ffffff; border: 1px solid #e0e0e0; border-radius: 2px; padding: 24px; margin-bottom: 24px; box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.02); }
+        .section-title { font-size: 14px; font-weight: 700; margin-bottom: 20px; color: #333; display: flex; align-items: center; justify-content: space-between; }
         .section-title-text::before { content: "■"; font-size: 10px; color: var(--mj-accent); margin-right: 8px; }
         
         /* 輸入控制項樣式 */
@@ -103,72 +101,21 @@
         .col-2 { flex: 2; min-width: 0; }
         
         /* 列表與卡片細節 */
-        .handdrawn-item { background: var(--mj-card-bg) !important; border: 1px dashed var(--mj-border) !important; box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.035) !important; padding: 16px; border-radius: 2px; margin-bottom: 12px; }
-        .item-header { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-        .item-name { font-size: 15px; font-weight: 600; color: #333; flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; }
-        .item-sub-label { font-size: 10px; color: #777; background: #efefed; padding: 2px 6px; border-radius: 2px; flex-shrink: 0; white-space: nowrap; }
-        .item-meta-row { font-size: 12px; color: #666; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+        .handdrawn-item { background: var(--mj-card-bg) !important; border: 1px dashed var(--mj-border) !important; box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.05) !important; padding: 18px; border-radius: 2px; margin-bottom: 12px; }
+        .item-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .item-name { font-size: 15px; font-weight: 600; color: #333; flex: 1; min-width: 0; word-break: break-word; }
+        .item-sub-label { font-size: 10px; color: #888; background: #eee; padding: 2px 6px; border-radius: 2px; flex-shrink: 0; white-space: nowrap; }
+        .item-meta-row { font-size: 12px; color: #666; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; flex-wrap: wrap; }
         
         .btn-main { background: var(--mj-accent); color: white; padding: 12px 16px; border: none; font-weight: 700; width: 100%; cursor: pointer; border-radius: 2px; font-size: 12px; }
-        .btn-outline { background: transparent; border: 1px solid var(--mj-accent); color: var(--mj-accent); padding: 7px 11px; font-weight: 700; cursor: pointer; border-radius: 2px; font-size: 11px; }
+        .btn-outline { background: transparent; border: 1px solid var(--mj-accent); color: var(--mj-accent); padding: 8px 12px; font-weight: 700; cursor: pointer; border-radius: 2px; font-size: 11px; }
         
         .status-pill { font-size: 10px; padding: 2px 6px; border: 1px solid; font-weight: 800; border-radius: 2px; display: inline-block; flex-shrink: 0; white-space: nowrap; }
         .s-服用中 { color: var(--mj-accent); border-color: var(--mj-accent); background: #fdf3f4; }
         .s-庫存 { color: #2e7d32; border-color: #a5d6a7; background: #f1f8f1; }
         .s-需補貨 { color: #c62828; border-color: #ef9a9a; background: #ffebee; }
         
-        .sync-badge { font-size: 10px; background: #f0ebe1; color: var(--mj-accent); padding: 3px 8px; border-radius: 2px; font-weight: 600; float: right; }
-    
-        /* 2.0 additions — preserve original visual language */
-        .nav-tabs { width: calc(100% - 30px); }
-        .tab-btn { color: #716b66; }
-        label { color: #6f6962; }
-        input, select, textarea { font-size: 16px; }
-        input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--mj-accent); outline-offset: 2px; }
-        button:disabled { opacity: .48; cursor: not-allowed; }
-        .item-meta-row { flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
-        .item-sub-label { white-space: normal; overflow-wrap: anywhere; }
-        .sync-panel { font-size: 12px; margin-top: 5px; padding: 12px; border: 1px dashed var(--mj-border); background: var(--mj-card-bg); }
-        .sync-panel p { margin: 0 0 8px; overflow-wrap: anywhere; }
-        .sync-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-        .sync-link { color: var(--mj-accent); background: none; border: 0; font-size: 11px; padding: 5px 0; cursor: pointer; }
-        .sync-badge { float:none; text-align:right; max-width:52%; overflow-wrap:anywhere; }
-        .empty { text-align:center; color:#766f66; font-size:12px; padding:10px 0; overflow-wrap:anywhere; }
-        .muted { color:#766f66; font-size:12px; margin-top:6px; overflow-wrap:anywhere; }
-        .warn { color:#985e13; font-size:12px; }
-        .bad { color:#a32424; font-size:12px; }
-        .s-已完成 { color:#71675c; border-color:#c8bfb3; background:#f3efe9; }
-        .restock-item { background:#fdf8ee!important; border-color:#dfbe94!important; }
-        .restock-subtitle { color:#7f0019; font-size:12px; font-weight:700; margin:18px 0 8px; }
-        /* 半年需求缺口：保留收合式面板 */
-        .restock-panel { background:#fdf8ee; border:1px solid var(--mj-border); padding:0; }
-        .restock-panel summary { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:16px 20px; cursor:pointer; list-style:none; color:var(--mj-accent); font-size:14px; font-weight:700; }
-        .restock-panel summary::-webkit-details-marker { display:none; }
-        .restock-panel summary::after { content:""; width:7px; height:7px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); margin:0 2px 4px 2px; flex-shrink:0; }
-        .restock-panel[open] summary::after { transform:rotate(225deg); margin-bottom:0; }
-        .restock-panel summary:focus-visible { outline:2px solid var(--mj-accent); outline-offset:2px; }
-        .restock-summary { color:#766f66; font-size:11px; font-weight:400; margin-left:auto; }
-        .restock-body { padding:0 16px 16px; border-top:1px dashed var(--mj-border); }
-        .restock-body .handdrawn-item:last-child { margin-bottom:0; }
-        .quick-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
-        .quick-actions .btn-accent { background:var(--mj-accent); color:#fff; }
-        .edit-box { margin-top:15px; padding-top:15px; border-top:1px dashed var(--mj-border); }
-        .edit-box .input-row { align-items:start; }
-        .editor-actions { margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
-        .editor-actions button { width:auto; }
-        dialog { width:calc(100% - 30px); max-width:450px; max-height:85vh; overflow:auto; border:1px solid var(--mj-border); background:var(--mj-card-bg); padding:20px; color:var(--mj-text-main); }
-        dialog::backdrop { background:#33262066; }
-        dialog h3 { font-size:16px; color:var(--mj-accent); margin:0 0 12px; }
-        dialog p { font-size:13px; }
-        input[type=checkbox] { appearance:auto; -webkit-appearance:auto; width:18px; height:18px; display:inline-block; vertical-align:middle; margin:0 7px 0 0; accent-color:var(--mj-accent); }
-        .check-label { display:flex; align-items:center; gap:5px; font-size:12px; color:#555; font-weight:400; margin:10px 0; }
-        [hidden] { display:none!important; }
-        @media (max-width:350px) { .card { padding:16px; } .handdrawn-item { padding:12px; } .input-row { gap:8px; } }
-        .item-sub-label { max-width:100%; }
-        textarea { resize:vertical; line-height:1.5; min-height:42px; }
-        .tab-btn { min-width:0; }
-        @media (max-width:350px) { .tab-btn { letter-spacing:.7px; font-size:10px; } }
-        @media (prefers-reduced-motion:reduce) { .tab-btn { transition:none; } }
+        .sync-badge { font-size: 10px; background: #f0ebe1; color: var(--mj-accent); padding: 3px 8px; border-radius: 2px; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -176,33 +123,43 @@
     <!-- 頂部標題與同步狀態 -->
     <div class="container" style="padding-bottom: 0px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent);">VitaVault</h1>
-            <div id="sync-status" class="sync-badge" role="status" aria-live="polite">尚未連線</div>
-        </div>
-        <div class="sync-actions" style="justify-content:flex-end">
-            <button class="sync-link" id="sync-settings" type="button">連線設定</button>
-            <button class="sync-link" id="sync-refresh" type="button" disabled>重新整理</button>
-        </div>
-        <div class="sync-panel" id="sync-panel" hidden>
-            <p id="sync-message" aria-live="polite"></p>
-            <div class="sync-actions">
-                <button class="btn-outline" id="sync-retry" type="button" hidden>重試同步</button>
-                <button class="btn-outline" id="sync-copy" type="button" hidden>備份修改</button>
-                <button class="btn-outline" id="sync-discard" type="button" hidden>放棄待同步</button>
-            </div>
+            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent); margin: 0;">VitaVault</h1>
+            <div id="sync-status" class="sync-badge">載入中...</div>
         </div>
     </div>
 
     <!-- 導覽列 -->
     <div class="nav-tabs">
-        <button type="button" class="tab-btn active" data-tab="home" aria-controls="tab-home" aria-pressed="true" onclick="switchTab('home')">RECOMMEND</button>
-        <button type="button" class="tab-btn" data-tab="search" aria-controls="tab-search" aria-pressed="false" onclick="switchTab('search')">REVIEW</button>
-        <button type="button" class="tab-btn" data-tab="stock" aria-controls="tab-stock" aria-pressed="false" onclick="switchTab('stock')">LIST</button>
+        <button type="button" class="tab-btn active" onclick="switchTab('search')">REVIEW</button>
+        <button type="button" class="tab-btn" onclick="switchTab('home')">RECOMMEND</button>
+        <button type="button" class="tab-btn" onclick="switchTab('stock')">LIST</button>
     </div>
 
     <div class="container">
-        <!-- 標籤頁 1 (預設)：智慧推薦區 -->
-        <div id="tab-home" class="tab-content">
+        <!-- 標籤頁 1 (預設)：總覽與搜尋編輯區 -->
+        <div id="tab-search" class="tab-content">
+            <!-- 半年不足需補貨清單專區 -->
+            <div class="card" style="border: 1.5px solid #c62828; background: #fffdfd;">
+                <div class="section-title" style="margin-bottom: 12px;">
+                    <span class="section-title-text" style="color: #c62828;">半年需求缺口（依子分類統計）</span>
+                </div>
+                <div id="search-restock-list">檢查中...</div>
+            </div>
+
+            <div class="card">
+                <div class="section-title">
+                    <span class="section-title-text">SEARCH & REVIEW</span>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="search-keyword">關鍵字搜尋（可輸入代號、數字、名稱或分類）</label>
+                    <input type="text" id="search-keyword" placeholder="例如：047、S-001、美白、基礎營養..." oninput="renderSearchList()">
+                </div>
+                <div id="search-result-list"></div>
+            </div>
+        </div>
+
+        <!-- 標籤頁 2：智慧推薦區 -->
+        <div id="tab-home" class="tab-content" style="display:none;">
             <div class="card" style="border: 1.5px solid var(--mj-accent);">
                 <div class="section-title">
                     <span class="section-title-text">開瓶推薦與庫存檢視</span>
@@ -218,7 +175,7 @@
                     </div>
                     <div class="col-1">
                         <label for="home-sub-cat">子分類 (Sub Cat)</label>
-                        <select id="home-sub-cat" onchange="onSubCatChange()">
+                        <select id="home-sub-cat" onchange="renderHomeSection()">
                             <option value="">全部子分類</option>
                         </select>
                     </div>
@@ -228,43 +185,14 @@
                 <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 20px;">
                     ■ Top 3 優先開瓶建議
                 </div>
-                <div id="home-top3-list">尚未連線</div>
+                <div id="home-top3-list">請先選擇主分類或子分類以檢視推薦...</div>
 
                 <!-- 對應分類庫存清單 -->
                 <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 25px;">
                     ■ 對應庫存品項清單
                 </div>
-                <div id="home-filtered-stock-list">尚未連線</div>
+                <div id="home-filtered-stock-list">請先選擇主分類或子分類以檢視庫存...</div>
             </div>
-        </div>
-
-        <!-- 標籤頁 2：總覽與搜尋編輯區 -->
-        <div id="tab-search" class="tab-content" style="display:none;">
-            <div class="card">
-                <div class="section-title">
-                    <span class="section-title-text">SEARCH & REVIEW</span>
-                </div>
-                <div style="margin-bottom: 15px;">
-                    <label for="search-keyword">關鍵字搜尋（可輸入代號、名稱或分類）</label>
-                    <input type="text" id="search-keyword" placeholder="例如：S-001、美白、基礎營養..." oninput="renderSearchList()">
-                </div>
-                <div style="margin-bottom:15px">
-                    <label for="search-filter">狀態篩選</label>
-                    <select id="search-filter" onchange="renderSearchList()">
-                        <option value="">未封存品項</option><option value="全部">含歷史封存</option>
-                        <option value="庫存">庫存</option><option value="服用中">服用中</option><option value="已完成">已完成（封存）</option>
-                    </select>
-                </div>
-                <div id="search-result-list"></div>
-            </div>
-            <!-- Replenishment is a secondary, initially collapsed section. -->
-            <details class="card restock-panel" id="restock-panel">
-                <summary><span class="section-title-text">半年需求缺口</span><span class="restock-summary" id="restock-summary">尚未連線</span></summary>
-                <div class="restock-body">
-                    <p class="muted">依主分類＋子分類 · 180 天・常態有效未開瓶庫存</p>
-                    <div id="search-restock-list">尚未連線</div>
-                </div>
-            </details>
         </div>
 
         <!-- 標籤頁 3：目前服用中 -->
@@ -273,437 +201,488 @@
                 <div class="section-title">
                     <span class="section-title-text">目前服用中清單</span>
                 </div>
-                <div id="active-list">尚未連線</div>
+                <div id="active-list">載入中...</div>
             </div>
         </div>
     </div>
 
-<dialog id="vv-dialog"></dialog>
 <script>
-'use strict';
-// Replace ONLY the placeholder after deploying the new GAS API. Do not use the old API.
-const GAS_URL = "https://script.google.com/macros/s/AKfycbzigKGw53Wc9_S_z2la8bf8VZzpqGjtWnm9SaOnqtkrwsf_WDkwDioLJIe11LXVG3F7ug/exec";
-const PROTOCOL = "vitavault-2.0-github";
-const $=id=>document.getElementById(id), statuses=['庫存','服用中','已完成'];
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const str=v=>String(v??'').trim();
-const num=v=>/^\d+$/.test(str(v))&&Number.isSafeInteger(Number(v))?Number(v):null;
-const iso=v=>{
-  const s=str(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';
-  const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s?s:'';
-};
-let zone='Asia/Taipei';
-function today(){
-  const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  const get=k=>p.find(x=>x.type===k).value;
-  return get('year')+'-'+get('month')+'-'+get('day');
-}
-const days=v=>iso(v)?(Date.parse(iso(v))-Date.parse(today()))/86400000:null;
-const key=i=>str(i.productId)?'id:'+str(i.productId):JSON.stringify([str(i.mainCat),str(i.subCat),str(i.name)]);
-const eligible=i=>i.status==='庫存'&&i._source==='工作表1'&&num(i.totalQty)>0&&days(i.expiry)!==null&&days(i.expiry)>=0;
-const cmp=(a,b)=>(days(a.expiry)??Infinity)-(days(b.expiry)??Infinity)||a.id.localeCompare(b.id,undefined,{numeric:true});
-const routine=v=>{
-  let t=str(v).toLowerCase();
-  if(['true','1','是','常態','固定','日常'].includes(t))return true;
-  if(['false','0','否','非常態','非日常','生理期','不固定','偶爾','按需'].includes(t))return false;
-  return null;
-};
-function frequency(v){
-  const t=str(v);if(['每日','每天','每日一次','每天一次','每日1次','每天1次'].includes(t))return 1;
-  const m=t.match(/^(?:每日|每天)\s*(\d+(?:\.\d+)?)\s*次$/), n=m?m[1]:t;
-  return /^\d+(?:\.\d+)?$/.test(n)&&Number.isFinite(Number(n))&&Number(n)>0?Number(n):null;
-}
-const dose=v=>/^\d+(?:\.\d+)?$/.test(str(v))&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
-const groupRows=rows=>{let m=new Map();for(const i of rows){let k=key(i);if(!m.has(k))m.set(k,[]);m.get(k).push(i)}return [...m.values()]};
-function latestSettings(g){
-  const live=g.filter(x=>x._source==='工作表1'&&x.status!=='已完成');
-  if(live.length)return live;
-  const stamp=x=>[x.updatedAt,x.endDate,x.buyDate].map(v=>Date.parse(v)).find(Number.isFinite)??0;
-  const max=Math.max(...g.map(stamp));return g.filter(x=>stamp(x)===max);
-}
-// 2.0.1: replenishment group identity is separate from product identity key().
-// Both classifications are required; never combine unrelated missing classifications.
-function categoryKey(i){
-  return str(i.mainCat)&&str(i.subCat)?JSON.stringify(['category',str(i.mainCat),str(i.subCat)]):JSON.stringify(['unclassified',key(i)]);
-}
-function groupBy(rows,getKey){
-  const map=new Map();
-  for(const i of rows){const k=getKey(i);if(!map.has(k))map.set(k,[]);map.get(k).push(i)}
-  return [...map.values()];
-}
-function demandRecord(settings,stockRows,kind){
-  const i=settings[0];
-  const units=new Set([...settings,...stockRows].map(x=>str(x.unit)));
-  const names=[...new Set(settings.map(x=>str(x.name)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
-  const stock=stockRows.reduce((a,x)=>a+num(x.totalQty),0);
-  const record={i,kind,names,stock,bottles:stockRows.length,unit:units.size===1?[...units][0]:'',need:null,problem:'',nonRoutine:kind==='special'};
-  if(!Number.isSafeInteger(stock)){record.problem='庫存合計超出安全數值範圍';return record}
-  if(units.size>1){record.problem='計量單位不一致（含部分未填），請先核對';return record}
-  // All-blank legacy units remain explicitly unknown, never infer "粒".
-  if(kind==='special')return record;
-  if(!str(i.mainCat)||!str(i.subCat)){record.problem='主分類或子分類未填，暫不合併計算';return record}
-  if(settings.some(x=>routine(x.isRoutine)===null)){record.problem='常態設定未填寫，請先核對';return record}
-  const values=settings.map(x=>{const f=frequency(x.freq),d=dose(x.dose);return f===null||d===null?null:[f,d]});
-  if(values.some(v=>v===null)){record.problem='頻率或每次數量未設定／格式不符';return record}
-  if(new Set(values.map(v=>JSON.stringify(v))).size>1){record.problem='同子分類的頻率或每次數量不一致，請先核對';return record}
-  const n=Math.ceil(values[0][0]*values[0][1]*180);
-  if(!Number.isSafeInteger(n)||n<=0){record.problem='需求數值超出範圍';return record}
-  record.need=n;return record;
-}
-function calculateDemand(rows){
-  const result=[];
-  for(const g of groupBy(rows,categoryKey)){
-    // Start from each product's current settings, or its latest archived snapshot.
-    // Special-only products do not erase the routine demand of other products.
-    const perProduct=groupBy(g,key).map(latestSettings);
-    const candidates=perProduct.flat().filter(x=>routine(x.isRoutine)!==false);
-    const current=candidates.filter(x=>x._source==='工作表1'&&x.status!=='已完成');
-    const routineSettings=current.length?current:candidates.length?latestSettings(candidates):[];
-    if(routineSettings.length){
-      // Unknown routine rows are not added to stock. Their settings block the
-      // category calculation, preventing a false numeric shortfall.
-      const stockRows=g.filter(x=>eligible(x)&&routine(x.isRoutine)===true);
-      const record=demandRecord(routineSettings,stockRows,'category');
-      record.historyOnly=!current.length;
-      if(record.historyOnly)record.names=[...new Set(candidates.map(x=>str(x.name)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
-      result.push(record);
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzigKGw53Wc9_S_z2la8bf8VZzpqGjtWnm9SaOnqtkrwsf_WDkwDioLJIe11LXVG3F7ug/exec";
+    
+    let db = [];
+    let isSyncing = false;
+
+    function esc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
     }
-    // Special/non-routine bottles never supplement routine inventory.
-    // Display by product, including an archived-only product's latest special setting.
-    for(const settings of perProduct){
-      const special=settings.filter(x=>routine(x.isRoutine)===false);
-      if(special.length)result.push(demandRecord(special,special.filter(eligible),'special'));
+
+    function escJsArg(v) {
+        return String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
-  }
-  return result;
-}
-let db=[], tab='home', pending=null, busy=false, authenticated=false, connected=false, journalError=false, apiKey='', prefix='', remember=false, cacheAvailable=false;
-const baseKey='VitaVault2GitHub:'+GAS_URL+':';
-const settingsKey=baseKey+'key';
-const storageWarning='本機儲存不可用；未送出更新。';
-function normalize(i){
-  return {...i,id:str(i.id),name:str(i.name),mainCat:str(i.mainCat),subCat:str(i.subCat),productId:str(i.productId),unit:str(i.unit),status:str(i.status)==='已用完'?'已完成':str(i.status)};
-}
-function validateRows(rows){
-  if(!Array.isArray(rows)||rows.some(i=>!i||typeof i!=='object'||Array.isArray(i)||typeof i.id!=='string'||typeof i._token!=='string'))throw Error('雲端資料格式錯誤');
-  const r=rows.map(normalize);
-  if(r.some(i=>!i.id||!i._token||!['工作表1','歷史封存'].includes(i._source))||new Set(r.map(i=>i.id.toUpperCase())).size!==r.length)throw Error('資料缺少 ID／版本或 ID 重複');
-  return r;
-}
-function validURL(){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(GAS_URL)}
-function validKey(k){return /^[A-Za-z0-9_-]{43,128}$/.test(k)}
-function status(s){$('sync-status').textContent=s}
-function notice(s){$('sync-message').textContent=s; $('sync-panel').hidden=!s&&!pending&&!journalError && authenticated}
-function buttons(){
-  $('sync-settings').disabled=busy;$('sync-refresh').disabled=busy||!apiKey;
-  $('sync-retry').hidden=!pending;$('sync-retry').disabled=busy||!authenticated||journalError;
-  $('sync-copy').hidden=!pending;$('sync-copy').disabled=busy;
-  $('sync-discard').hidden=!pending;$('sync-discard').disabled=busy;
-  if(pending||journalError)$('sync-panel').hidden=false;
-}
-function disabled(){return busy||!authenticated||!connected||!!pending||journalError;}
-async function fingerprint(k){
-  if(!globalThis.crypto?.subtle)throw Error('請從 HTTPS GitHub Pages 開啟（安全環境才可使用）');
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k));
-  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-}
-async function rpc(action,payload={}){
-  if(!validURL())throw Error('尚未設定新版 GAS /exec 網址');
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
-  try {
-    const response=await fetch(GAS_URL,{method:'POST',mode:'cors',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({protocol:PROTOCOL,action,...payload,apiKey}),signal:controller.signal});
-    if(!response.ok||response.type==='opaque')throw Error('沒有收到可讀的成功 HTTP 回應');
-    let result;try{result=await response.json()}catch(_){throw Error('GAS 回應不是有效 JSON；請確認部署與網址')}
-    if(result?.protocol!==PROTOCOL)throw Error('API 版本不相容；請勿連接舊 GAS');
-    if(result.ok!==true){const e=Error(result.error||'伺服器拒絕操作');e.code=result.code;throw e;}
-    return result;
-  }catch(e){if(e.name==='AbortError')throw Error('伺服器回應逾時，寫入可能已完成，請保留待同步');throw e;}
-  finally{clearTimeout(timer)}
-}
-function journalList(){
-  if(!prefix)return [];
-  const keys=[];for(let j=0;j<localStorage.length;j++){const k=localStorage.key(j);if(k?.startsWith(prefix+'pending:'))keys.push(k)}
-  return keys.sort().map(k=>{
-    const b=JSON.parse(localStorage.getItem(k));
-    if(!b||typeof b.requestId!=='string'||!Array.isArray(b.changes)||!b.changes.length||b.changes.some(c=>!c||typeof c.id!=='string'||typeof c.token!=='string'||!c.patch||typeof c.patch!=='object'||Array.isArray(c.patch)))throw Error('待同步資料格式錯誤');
-    return {key:k,batch:b};
-  });
-}
-function recoverPending(){
-  try{const j=journalList();pending=j[0]||null;journalError=false;return j.length}
-  catch(_){journalError=true;notice('待同步資料無法讀取，請勿清除瀏覽器資料；先備份。');return -1}
-}
-function accept(result){
-  const rows=validateRows(result.rows);
-  if(typeof result.timeZone!=='string'||!iso(result.today))throw Error('缺少有效伺服器時區／日期');
-  // Validate timezone before changing application state.
-  new Intl.DateTimeFormat('en-CA',{timeZone:result.timeZone}).format(new Date());
-  zone=result.timeZone;db=rows;cacheAvailable=true;
-  if(remember){try{localStorage.setItem(prefix+'cache',JSON.stringify({rows,zone}));}catch(_){}}
-}
-function readCache(){
-  if(!remember)return;
-  try{const c=JSON.parse(localStorage.getItem(prefix+'cache')||'null');if(c){new Intl.DateTimeFormat('en-CA',{timeZone:c.zone}).format(new Date());db=validateRows(c.rows);zone=c.zone;cacheAvailable=true;}}
-  catch(_){/* corrupted cache is never treated as cloud data */}
-}
-function updateUI(){buttons();renderAll()}
-async function refresh(){
-  if(busy||!apiKey)return;
-  busy=true;connected=false;status('讀取中…');updateUI();
-  try{
-    accept(await rpc('load'));authenticated=true;connected=true;
-    const n=recoverPending();
-    status(n<0?'待同步異常':pending?'待確認同步':'雲端已載入');
-    if(n>=0)notice(pending?'有未確認修改；請重試同步或備份後放棄。雲端資料仍以已確認版本顯示。':'');
-  }catch(e){
-    if(e.code==='AUTH'){authenticated=false;db=[];cacheAvailable=false;try{localStorage.removeItem(prefix+'cache')}catch(_){}}
-    status(e.code==='AUTH'?'金鑰錯誤':cacheAvailable?'本機快取／唯讀':'連線失敗');
-    notice(e.message+'。未確認連線，不會寫入。');
-  }finally{busy=false;updateUI()}
-}
-async function connect(k,keep){
-  if(busy)return;
-  if(!validURL()){status('尚未設定 API');notice('請先在 index.html 設定新版 GAS /exec 網址。');return}
-  if(!validKey(k)){notice('請輸入 GAS 產生的完整 API 金鑰。');return}
-  // Switching key cannot abandon unresolved work from the currently connected key.
-  if((pending||journalError)&&apiKey&&apiKey!==k){notice('請先處理目前的待同步修改，再更換金鑰。');return}
-  try{
-    const newPrefix=baseKey+await fingerprint(k)+':';
-    if(prefix!==newPrefix){db=[];cacheAvailable=false;pending=null;authenticated=false;}
-    apiKey=k;remember=keep;prefix=newPrefix;
-    // Only display prior cache when user explicitly chose to remember this key on this device.
-    readCache();recoverPending();
-    await refresh();
-    if(authenticated&&connected){
-      try{
-        if(keep){localStorage.setItem(settingsKey,k);sessionStorage.removeItem(settingsKey);localStorage.setItem(prefix+'cache',JSON.stringify({rows:db,zone}));}
-        else{sessionStorage.setItem(settingsKey,k);localStorage.removeItem(settingsKey);localStorage.removeItem(prefix+'cache');}
-      }catch(_){notice('金鑰或快取無法儲存在本機；目前連線仍可使用。')}
+
+    function formatDateStr(dateStr) {
+        if (!dateStr) return '';
+        const str = String(dateStr);
+        if (str.length >= 10 && str.includes('-')) {
+            return str.substring(0, 10);
+        }
+        return str;
     }
-  }catch(e){status('連線設定異常');notice(e.message);updateUI()}
-}
-function settings(){
-  if(busy)return;
-  modal('<h3>連線設定</h3><p>請輸入新版 GAS 產生的 API 金鑰。金鑰不寫入 GitHub，也不放在網址中。</p><label for="settings-key">API 金鑰</label><input type="password" id="settings-key" autocomplete="off" spellcheck="false" placeholder="貼上金鑰"><label class="check-label"><input id="settings-remember" type="checkbox" '+(remember?'checked':'')+'>在這部私人裝置記住金鑰與庫存快取</label><p class="muted">共用裝置請勿勾選。登入後如需停止使用，可清除金鑰與快取。</p>'+(apiKey?'<button class="btn-outline" id="disconnect" type="button">清除金鑰與快取</button>':''),()=>{
-    const k=$('settings-key').value.trim()||apiKey, keep=$('settings-remember').checked;
-    if(!validKey(k)){alert('請輸入完整金鑰');return false}
-    void connect(k,keep);return true;
-  },'連線');
-  if(apiKey)$('disconnect').onclick=()=>{if(disconnect())$('vv-dialog').close()};
-}
-function disconnect(){
-  if(busy||recoverPending()!==0){alert('請先確認或備份並處理待同步修改。');return false}
-  if(!confirm('清除這部裝置、目前連線的金鑰與庫存快取？不會刪除試算表。'))return false;
-  try{localStorage.removeItem(settingsKey);sessionStorage.removeItem(settingsKey);if(prefix)localStorage.removeItem(prefix+'cache');}
-  catch(_){notice('清除失敗，請檢查瀏覽器網站資料。');return false}
-  apiKey='';prefix='';pending=null;authenticated=false;connected=false;cacheAvailable=false;db=[];remember=false;status('尚未連線');notice('請使用連線設定。');updateUI();return true
-}
-function makeChange(i,patch){
-  const changed={};for(const k of Object.keys(patch))if(str(i[k])!==str(patch[k]))changed[k]=patch[k];
-  return Object.keys(changed).length?{id:i.id,token:i._token,patch:changed}:null;
-}
-function commit(changes,openContext=null){
-  if(disabled())return false;
-  const c=changes.filter(Boolean);
-  if(!c.length){notice('沒有需要儲存的變更');return true}
-  try{
-    if(recoverPending()!==0){updateUI();alert('已有待同步批次，請先處理。');return false}
-    const requestId=crypto.randomUUID(),batch={requestId,changes:c,openContext},k=prefix+'pending:'+requestId;
-    localStorage.setItem(k,JSON.stringify(batch));pending={key:k,batch};
-  }catch(_){notice(storageWarning);alert(storageWarning);return false}
-  status('待同步（本機已存）');updateUI();void syncPending();return true;
-}
-async function syncPending(){
-  if(busy||!pending||!authenticated||journalError)return;
-  busy=true;status('同步中…');notice('正在更新指定 ID 並查核雲端結果…');updateUI();
-  const entry=pending;
-  try{
-    const result=await rpc('update',entry.batch);
-    if(result.requestId!==entry.batch.requestId||!Array.isArray(result.verifiedIds)||!entry.batch.changes.every(c=>result.verifiedIds.includes(c.id)))throw Error('未收到全部更新確認');
-    const confirmed=validateRows(result.rows), map=new Map(confirmed.map(i=>[i.id,i]));
-    for(const c of entry.batch.changes){
-      const i=map.get(c.id);
-      if(!i||i._source!==(i.status==='已完成'?'歷史封存':'工作表1')||!Object.keys(c.patch).every(k=>str(i[k])===str(c.patch[k])))throw Error('回讀內容不符，保留待同步');
+
+    function getItemId(item) {
+        return String(item.id || item.ID || item.code || '').trim();
     }
-    accept(result);connected=true;localStorage.removeItem(entry.key);
-    const n=recoverPending();status(n<0?'待同步異常':pending?'尚有待同步':'雲端已同步');
-    if(n>=0)notice(pending?'尚有其他待同步批次，請逐一重試。':'');
-  }catch(e){
-    connected=false;
-    if(e.code==='AUTH'){authenticated=false;db=[];cacheAvailable=false;try{localStorage.removeItem(prefix+'cache')}catch(_){}}
-    status(e.code==='CONFLICT'||/衝突/.test(e.message)?'同步衝突':'待確認同步');
-    notice(e.message+'。已保留本機修改；請勿重複開瓶。可重新整理、重試或備份後放棄。');
-  }finally{busy=false;updateUI()}
-}
-async function copyPending(){
-  if(!pending)return;
-  const txt=JSON.stringify(pending.batch,null,2);
-  try{await navigator.clipboard.writeText(txt);notice('已複製待同步修改（不含金鑰）；請妥善保存。')}
-  catch(_){modal('<h3>待同步備份</h3><textarea readonly style="height:180px;line-height:1.4">'+esc(txt)+'</textarea><p>請手動複製並妥善保存。</p>',()=>true,'關閉')}
-}
-async function discardPending(){
-  if(!pending||busy||!confirm('放棄目前待同步修改？若伺服器已完成寫入，放棄不會撤銷雲端資料。建議先備份。'))return;
-  try{localStorage.removeItem(pending.key);recoverPending();await refresh()}catch(_){notice('無法清除待同步資料');updateUI()}
-}
-async function init(){
-  status('尚未連線');notice(validURL()?'請使用連線設定，或輸入已產生的金鑰。':'請先設定新版 GAS /exec 網址。');updateUI();
-  if(!validURL())return;
-  try{
-    const saved=localStorage.getItem(settingsKey), session=sessionStorage.getItem(settingsKey);
-    if(saved||session)await connect(saved||session,!!saved);
-    else settings();
-  }catch(_){notice('本機儲存不可用；請手動連線。');}
-}
-function switchTab(t){
-  if(!['home','search','stock'].includes(t))return;
-  tab=t;document.querySelectorAll('.tab-content').forEach(e=>e.style.display=e.id==='tab-'+t?'block':'none');
-  document.querySelectorAll('.tab-btn').forEach(e=>{const active=e.dataset.tab===t;e.classList.toggle('active',active);e.setAttribute('aria-pressed',String(active))});renderAll();
-}
-// UI preferences only; leave API URL, key, authentication and sync unchanged.
-// Persist category names only when the user already opted in to remember this private device.
-let homeFilterScope='',homeFilterLoaded=false,homeFilterMemory={main:'',sub:''};
-function updateHomeFilterScope(){
-  const next=prefix||'';
-  if(homeFilterScope!==next){
-    // Clearing the connection also removes its category preference.
-    if(!next&&homeFilterScope){try{localStorage.removeItem(homeFilterScope+'home-filter')}catch(_){}}
-    homeFilterScope=next;homeFilterLoaded=false;homeFilterMemory={main:'',sub:''};
-  }
-  if(!remember&&next){try{localStorage.removeItem(next+'home-filter')}catch(_){}}
-}
-function loadHomeFilter(){
-  if(homeFilterLoaded||!cacheAvailable)return;
-  homeFilterLoaded=true;
-  if(!remember||!homeFilterScope)return;
-  try{
-    const saved=JSON.parse(localStorage.getItem(homeFilterScope+'home-filter')||'null');
-    if(saved&&typeof saved.main==='string'&&typeof saved.sub==='string')homeFilterMemory={main:saved.main,sub:saved.sub};
-  }catch(_){}
-}
-function saveHomeFilter(){
-  if(!remember||!homeFilterScope||!cacheAvailable)return;
-  try{localStorage.setItem(homeFilterScope+'home-filter',JSON.stringify(homeFilterMemory))}catch(_){}
-}
-function opts(id,values,placeholder,desired){const el=$(id),old=desired===undefined?el.value:desired;el.replaceChildren(new Option(placeholder,''),...Array.from(new Set(values.filter(Boolean))).sort().map(v=>new Option(v,v)));el.value=[...el.options].some(o=>o.value===old)?old:''}
-function onMainCatChange(){homeFilterMemory={main:$('home-main-cat').value,sub:''};renderHomeSection();saveHomeFilter()}
-function onSubCatChange(){homeFilterMemory={main:$('home-main-cat').value,sub:$('home-sub-cat').value};renderHomeSection();saveHomeFilter()}
-const empty=s=>'<p class="empty">'+esc(s)+'</p>';
-function put(id,html){$(id).innerHTML=html}
-function expiry(i){const d=days(i.expiry);return d===null?'效期未知':d<0?'已過期':d<=30?'剩餘 '+d+' 天':d<=90?'效期提醒 '+d+' 天':''}
-function expiryBadge(i){const e=expiry(i);return e?'<span class="'+(days(i.expiry)<0?'bad':'warn')+'">'+esc(e)+'</span>':''}
-function renderRestockAlerts(){
-  if(!cacheAvailable){$('restock-summary').textContent='尚未連線';put('search-restock-list',empty('連線後顯示半年需求'));return}
-  const all=calculateDemand(db), shortage=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need>p.stock).sort((a,b)=>a.stock/a.need-b.stock/b.need||str(a.i.subCat).localeCompare(str(b.i.subCat),'zh-Hant'));
-  const issues=all.filter(p=>p.problem), special=all.filter(p=>p.nonRoutine&&!p.problem);
-  const noUnit=all.filter(p=>!p.problem&&!p.nonRoutine&&p.need!==null&&!p.unit);
-  const parts=[];
-  if(shortage.length)parts.push(shortage.length+' 類需補貨');
-  if(issues.length)parts.push(issues.length+' 項待確認');
-  if(noUnit.length&&!shortage.length)parts.push(noUnit.length+' 類單位未填');
-  $('restock-summary').textContent=parts.join(' · ')||(all.some(p=>p.need!==null)?'暫無缺口':db.length?'無可計算常態':'尚無資料');
-  const name=p=>p.kind==='category'?(str(p.i.subCat)||'子分類未填'):(str(p.i.name)||'品名未填');
-  const label=p=>p.kind==='category'?(str(p.i.mainCat)||'主分類未填'):[p.i.mainCat,p.i.subCat].filter(Boolean).join(' · ')||'未分類';
-  const line=p=>'<div class="item-header"><span class="item-sub-label">'+esc(label(p))+'</span><div class="item-name">'+esc(name(p))+'</div></div>';
-  const products=p=>p.kind==='category'&&p.names.length?'<div class="muted">'+(p.historyOnly?'歷史品項：':'所屬品項：')+esc(p.names.join('、'))+(p.historyOnly?'（依最近歷史設定）':'')+'</div>':'';
-  const stock=p=>'有效未開瓶 '+p.stock+' '+esc(p.unit||'單位未填')+'（'+p.bottles+' 瓶）';
-  put('search-restock-list',(!db.length?empty('尚無資料'):shortage.length?shortage.map(p=>'<div class="handdrawn-item restock-item"><span class="status-pill s-需補貨">需補貨</span>'+line(p)+'<div class="item-meta-row"><span>庫存 '+p.stock+' / 需求 '+p.need+' '+esc(p.unit||'單位未填')+'</span><strong class="bad">缺口 '+(p.need-p.stock)+'</strong></div><div class="muted">'+p.bottles+' 瓶有效未開瓶庫存</div>'+products(p)+(p.unit?'':'<div class="warn">計量單位未填，請核對同子分類品項規格。</div>')+'</div>').join(''):empty(all.some(p=>p.need!==null)?'已設定的常態子分類暫無缺口':'無可計算的常態子分類'))+
-    (noUnit.some(p=>p.stock>=p.need)?'<div class="warn">單位未填的分類（庫存暫無缺口）：'+esc(noUnit.filter(p=>p.stock>=p.need).map(p=>[p.i.mainCat,p.i.subCat].filter(Boolean).join(' · ')).join('、'))+'。請核對規格。</div>':'')+
-    (issues.length?'<div class="restock-subtitle">設定待確認</div>'+issues.map(p=>'<div class="handdrawn-item">'+line(p)+products(p)+'<div class="bad">'+esc(p.problem)+'</div><div class="muted">請核對試算表設定；暫不計入需求缺口。</div></div>').join(''):'')+
-    (special.length?'<div class="restock-subtitle">非常態品項</div>'+special.map(p=>'<div class="handdrawn-item">'+line(p)+'<div class="item-meta-row">'+stock(p)+'</div><div class="muted">不估算半年需求</div></div>').join(''):''));
-}
-function card(i,mode,rank){
-  const idx=db.indexOf(i), open=eligible(i), same=db.some(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(i)), disable=disabled()?' disabled':'';
-  const editButton='<button type="button" class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>';
-  const openButton='<button type="button" class="btn-outline btn-accent" data-action="open" data-i="'+idx+'"'+(!open||disabled()?' disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>';
-  const controls=(mode==='open'||mode==='review'&&i.status==='庫存'&&i._source==='工作表1')?'<span class="quick-actions">'+editButton+openButton+'</span>':editButton;
-  return '<div class="handdrawn-item" data-card="'+idx+'"><div class="item-header">'+(rank?'<span class="item-sub-label">TOP '+rank+'</span>':'')+'<span class="status-pill '+(statuses.includes(i.status)?'s-'+i.status:'')+'">'+esc(i.status||'未設定')+'</span><span class="item-sub-label">'+esc(i.id)+' · '+esc(i.subCat||'未分類')+'</span><div class="item-name">'+esc(i.name)+'</div></div>'+
-    '<div class="item-meta-row"><span>原始容量: '+esc(str(i.totalQty)===''?'未記錄':i.totalQty)+' '+esc(i.unit)+' ｜到期: '+esc(iso(i.expiry)||'未記錄')+'</span>'+controls+'</div>'+
-    '<div class="item-meta-row"><span>'+esc(i.freq||'頻率未填')+' · 每次 '+esc(str(i.dose)===''?'未填':i.dose)+' '+esc(i.unit)+' · '+(routine(i.isRoutine)===true?'常態':routine(i.isRoutine)===false?'非常態':'常態未設定')+'</span>'+expiryBadge(i)+'</div>'+
-    (i.status==='服用中'?'<div class="item-meta-row"><span>開瓶: '+esc(iso(i.startDate)||'未記錄')+'</span><button type="button" class="btn-outline" data-action="complete" data-i="'+idx+'"'+disable+'>完成服用</button></div>':'')+
-    (i.status==='已完成'?'<div class="muted">結案: '+esc(iso(i.endDate)||'未記錄')+'</div>':'')+
-    ((mode==='open'||mode==='review'&&i.status==='庫存')&&same?'<div class="warn">已有同產品服用中，開瓶時可選擇結案。</div>':'')+
-    '<div class="edit-box" data-editor hidden></div></div>';
-}
-function renderSearchList(){
-  if(!cacheAvailable){put('search-result-list',empty('連線後可搜尋品項'));return}
-  const q=$('search-keyword').value.trim().toLowerCase(), f=$('search-filter').value;
-  const rank=i=>{const id=i.id.toLowerCase(),n=q.replace(/^#/,'');if(id===q)return 0;if(/^\d+$/.test(n)&&Number(id.match(/\d+$/)?.[0])===Number(n))return 1;if(i.name.toLowerCase()===q)return 2;if(i.name.toLowerCase().includes(q))return 3;return [id,i.mainCat,i.subCat,i.status,i.productId].some(v=>str(v).toLowerCase().includes(n))?4:99};
-  const rows=db.filter(i=>(f==='全部'||(f?i.status===f:i.status!=='已完成'))&&(!q||rank(i)<99)).sort((a,b)=>rank(a)-rank(b)||(f==='已完成'?str(b.endDate).localeCompare(str(a.endDate)):cmp(a,b))||a.id.localeCompare(b.id));
-  put('search-result-list',!q&&!f?empty('請輸入關鍵字以檢視品項，或選擇狀態'):rows.map(i=>card(i,'review')).join('')||empty('找不到符合品項'));
-}
-function renderHomeSection(){
-  updateHomeFilterScope();loadHomeFilter();
-  const live=db.filter(i=>i.status!=='已完成');
-  opts('home-main-cat',live.map(i=>i.mainCat),'全部主分類',homeFilterMemory.main);const m=$('home-main-cat').value;
-  // If the stored main category disappeared, do not silently apply its subcategory across unrelated main categories.
-  const desiredSub=homeFilterMemory.main&&!m?'':homeFilterMemory.sub;
-  opts('home-sub-cat',live.filter(i=>!m||i.mainCat===m).map(i=>i.subCat),'全部子分類',desiredSub);
-  const sub=$('home-sub-cat').value,stock=live.filter(i=>i.status==='庫存'&&(!m||i.mainCat===m)&&(!sub||i.subCat===sub)).sort(cmp);
-  if(cacheAvailable){
-    homeFilterMemory={main:m,sub};
-    saveHomeFilter();
-  }
-  put('home-top3-list',stock.filter(eligible).slice(0,3).map((i,j)=>card(i,'open',j+1)).join('')||empty(cacheAvailable?'無可推薦庫存':'連線後顯示推薦'));
-  put('home-filtered-stock-list',stock.map(i=>card(i,'open')).join('')||empty(cacheAvailable?'無庫存':'連線後顯示庫存'));
-}
-function renderActiveList(){
-  const a=db.filter(i=>i.status==='服用中'&&i._source==='工作表1').sort((a,b)=>(iso(a.startDate)||'9999').localeCompare(iso(b.startDate)||'9999')||cmp(a,b));
-  put('active-list',a.map(i=>card(i,'edit')).join('')||empty(cacheAvailable?'目前無服用中品項':'連線後顯示服用中品項'));
-}
-function renderAll(){updateHomeFilterScope();if(tab==='search'){renderRestockAlerts();renderSearchList()}else if(tab==='home'){renderHomeSection()}else renderActiveList()}
-function modal(html,fn,label='確認'){
-  const d=$('vv-dialog');if(d.open)d.close();
-  d.innerHTML=html+'<div class="editor-actions"><button class="btn-outline" id="vv-cancel" type="button">取消</button><button class="btn-main" id="vv-confirm" type="button">'+esc(label)+'</button></div>';
-  d.showModal();$('vv-cancel').onclick=()=>d.close();$('vv-confirm').onclick=()=>{if(fn()!==false&&d.open)d.close()};
-}
-function openItem(i,patch={}){
-  if(disabled())return false;
-  const target={...i,...patch,status:'庫存',_source:'工作表1'};
-  if(!eligible(target)){alert('容量或效期不符合開瓶條件');return false}
-  const old=db.filter(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(target));
-  const apply=ids=>{const ok=commit([makeChange(i,{...patch,status:'服用中',startDate:(patch.startDate&&patch.startDate!==i.startDate)?patch.startDate:today(),endDate:''}),...old.filter(x=>ids.includes(x.id)).map(x=>makeChange(x,{status:'已完成',endDate:today()}))],{id:i.id,activeIds:old.map(x=>x.id)});return ok};
-  modal('<h3>開瓶確認</h3><p>'+esc(i.id)+' · '+esc(target.name)+'</p>'+(old.length?'<p>請勾選要結案的同產品舊瓶，未勾選者繼續保留。</p>'+old.map((x,j)=>'<label class="check-label"><input type="checkbox" data-old="'+j+'"> '+esc(x.id)+' '+esc(x.name)+'｜'+esc(x.startDate)+'</label>').join(''):'<p>目前沒有同產品的服用中舊瓶。</p>'),()=>apply([...$('vv-dialog').querySelectorAll('[data-old]:checked')].map(e=>old[Number(e.dataset.old)].id)),'確認開瓶');
-  return false;
-}
-const editable=[['name','品名','text'],['totalQty','原始容量','number'],['expiry','到期日','date'],['unit','計量單位','text'],['freq','每日頻率（如 每日、每日2次）','text'],['dose','每次數量','text'],['startDate','開瓶日','date'],['endDate','結案日','date'],['buyDate','購買日','date']];
-function showEditor(i,box){
-  if(disabled())return;
-  if(!box.hidden){box.hidden=true;return}
-  box.hidden=false;
-  const field=(k,l,t)=>'<label>'+esc(l)+'<input data-field="'+k+'" type="'+t+'" '+(t==='number'?'min="0" step="1"':'')+' value="'+esc(t==='date'?iso(i[k]):i[k])+'"></label>';
-  const f=editable.map(x=>field(...x));
-  const r=routine(i.isRoutine);
-  box.innerHTML='<p class="muted">產品代號：'+esc(i.productId||'未填，以主分類＋子分類＋品名辨識')+'（產品代號及分類由試算表管理）</p>'+f[0]+'<div class="input-row"><div class="col-1"><label>狀態<select data-field="status">'+(!statuses.includes(i.status)?'<option selected disabled value="">請選擇</option>':'')+statuses.map(s=>'<option '+(s===i.status?'selected':'')+'>'+s+'</option>').join('')+'</select></label></div><div class="col-1">'+f[1]+'</div></div><div class="input-row"><div class="col-1">'+f[2]+'</div><div class="col-1">'+f[3]+'</div></div>'+f[4]+f[5]+'<label>常態設定<select data-field="isRoutine"><option value="" '+(r===null?'selected':'')+'>未設定</option><option value="true" '+(r===true?'selected':'')+'>常態</option><option value="false" '+(r===false?'selected':'')+'>非常態</option></select></label><div class="input-row"><div class="col-1">'+f[6]+'</div><div class="col-1">'+f[7]+'</div></div>'+f[8]+'<div class="editor-actions"><button type="button" class="btn-outline" data-action="cancel">取消</button><button type="button" class="btn-main" data-action="save">儲存變更</button></div>';
-}
-function saveEditor(i,box){
-  if(disabled())return;
-  const p=Object.fromEntries([...box.querySelectorAll('[data-field]')].map(e=>[e.dataset.field,e.value.trim()]));
-  const r=routine(i.isRoutine),selected=p.isRoutine===''?null:p.isRoutine==='true';
-  p.isRoutine=selected===r?i.isRoutine:selected===null?'':selected;
-  // A date input cannot represent malformed legacy data; preserve raw unchanged values.
-  for(const [k,,type] of editable)if(type==='date'&&p[k]===''&&str(i[k])!==''&&!iso(i[k]))p[k]=i[k];
-  if(!p.name||!statuses.includes(p.status)){alert('請填寫品名與狀態');return}
-  if(str(p.totalQty)!==str(i.totalQty)){if(num(p.totalQty)===null){alert('容量應為非負整數');return}p.totalQty=num(p.totalQty)}
-  if(str(p.freq)!==str(i.freq)&&p.freq!==''&&frequency(p.freq)===null){alert('請輸入每日頻率，例如 每日、每日2次、2');return}
-  if(str(p.dose)!==str(i.dose)&&p.dose!==''&&dose(p.dose)===null){alert('每次數量需為正數');return}
-  if(p.status==='服用中'&&i.status!=='服用中'){openItem(i,p);return}
-  if(p.status==='庫存'&&i.status!=='庫存'){if(!confirm('恢復庫存將清除開瓶及結案日，是否繼續？'))return;p.startDate='';p.endDate=''}
-  if(p.status==='已完成'&&i.status!=='已完成'){if(!confirm('確認結案並移至歷史封存？'))return;p.endDate=p.endDate||today()}
-  if(commit([makeChange(i,p)]))box.hidden=true;
-}
-function complete(i){
-  if(disabled()||i.status!=='服用中')return;
-  modal('<h3>結案確認</h3><p>'+esc(i.id)+' · '+esc(i.name)+'</p><p>移至歷史封存，保留原始容量及開瓶日期。</p>',()=>commit([makeChange(i,{status:'已完成',endDate:today()})]),'確認結案');
-}
-document.addEventListener('click',e=>{
-  const b=e.target.closest?.('[data-action]');if(!b||b.disabled)return;
-  const card=b.closest('[data-card]'),i=db[Number(b.dataset.i??card?.dataset.card)];if(!i)return;
-  const box=card?.querySelector('[data-editor]');
-  switch(b.dataset.action){case 'open':openItem(i);break;case 'complete':complete(i);break;case 'edit':showEditor(i,box);break;case 'save':saveEditor(i,box);break;case 'cancel':box.hidden=true;break}
-});
-$('sync-settings').onclick=settings;$('sync-refresh').onclick=refresh;$('sync-retry').onclick=syncPending;$('sync-copy').onclick=copyPending;$('sync-discard').onclick=discardPending;
-window.addEventListener('storage',e=>{if(prefix&&e.key?.startsWith(prefix+'pending:')&&!busy){recoverPending();if(pending){status('待確認同步');notice('偵測到其他分頁有待確認修改。');}else{connected=false;status('請重新整理');notice('其他分頁待同步狀態已變更，請重新整理後再編輯。');}updateUI()}});
-window.addEventListener('load',init);
+
+    function getMainCat(item) {
+        return String(item.mainCat || item.主分類 || '').trim();
+    }
+
+    function getSubCat(item) {
+        return String(item.subCat || item.子分類 || '').trim();
+    }
+
+    function getTotalQty(item) {
+        return item.totalQty ?? item.數量 ?? '';
+    }
+
+    async function initCloudSync() {
+        document.getElementById('sync-status').innerText = "同步中...";
+        try {
+            const res = await fetch(GAS_URL, { cache: 'no-store' });
+            const cloudData = await res.json();
+            if (Array.isArray(cloudData) && cloudData.length > 0) {
+                db = cloudData;
+                localStorage.setItem('vitaVault_db', JSON.stringify(db));
+                document.getElementById('sync-status').innerText = "雲端已同步";
+            } else {
+                loadLocal();
+                document.getElementById('sync-status').innerText = "雲端無資料／本機快取";
+            }
+        } catch (e) {
+            console.log("雲端連線失敗，載入本機快取");
+            loadLocal();
+        }
+        initCategoryDropdowns();
+        renderAll();
+    }
+
+    function loadLocal() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem('vitaVault_db') || '[]');
+            db = Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            db = [];
+        }
+        document.getElementById('sync-status').innerText = "本機快取";
+    }
+
+    function initCategoryDropdowns() {
+        const mainCatSelect = document.getElementById('home-main-cat');
+        const subCatSelect = document.getElementById('home-sub-cat');
+        if (!mainCatSelect || !subCatSelect) return;
+
+        const prevMain = mainCatSelect.value;
+        const mainCats = [...new Set(db.map(getMainCat).filter(Boolean))].sort();
+        mainCatSelect.innerHTML = '<option value="">請選擇主分類...</option>' + 
+            mainCats.map(cat => `<option value="${esc(cat)}">${esc(cat)}</option>`).join('');
+
+        if (prevMain && mainCats.includes(prevMain)) {
+            mainCatSelect.value = prevMain;
+            onMainCatChange(true);
+        } else {
+            subCatSelect.innerHTML = '<option value="">請先選擇主分類...</option>';
+        }
+    }
+
+    function onMainCatChange(skipRender = false) {
+        const selectedMain = document.getElementById('home-main-cat').value;
+        const subCatSelect = document.getElementById('home-sub-cat');
+        
+        if (!selectedMain) {
+            subCatSelect.innerHTML = '<option value="">請先選擇主分類...</option>';
+            if (!skipRender) renderHomeSection();
+            return;
+        }
+
+        const availableItems = db.filter(i => i.status !== '已完成' && getMainCat(i) === selectedMain);
+        const subCats = [...new Set(availableItems.map(getSubCat).filter(Boolean))].sort();
+        
+        subCatSelect.innerHTML = '<option value="">全部子分類</option>' + 
+            subCats.map(cat => `<option value="${esc(cat)}">${esc(cat)}</option>`).join('');
+
+        if (!skipRender) renderHomeSection();
+    }
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        
+        if (tabName === 'search') {
+            document.getElementById('tab-search').style.display = 'block';
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+        } else if (tabName === 'home') {
+            document.getElementById('tab-home').style.display = 'block';
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        } else if (tabName === 'stock') {
+            document.getElementById('tab-stock').style.display = 'block';
+            document.querySelectorAll('.tab-btn')[2].classList.add('active');
+        }
+        renderAll();
+    }
+
+    function renderRestockAlerts() {
+        const container = document.getElementById('search-restock-list');
+        if (!container) return;
+        
+        const summaryMap = {};
+        db.filter(item => item.status !== '已完成').forEach(item => {
+            const subCat = getSubCat(item) || '未分類';
+            if (!summaryMap[subCat]) {
+                summaryMap[subCat] = {
+                    subCat,
+                    totalStock: 0,
+                    needHalfYear: Number(item.needHalfYear || 1),
+                    sampleName: item.name || ''
+                };
+            }
+            if (item.status === '庫存') {
+                summaryMap[subCat].totalStock += Number(getTotalQty(item) || 0);
+            }
+        });
+
+        const needRestock = Object.values(summaryMap).filter(i => i.totalStock < i.needHalfYear);
+
+        if (needRestock.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#2e7d32; font-size:12px; padding:5px; margin:0;">✨ 各子分類庫存皆足以應付接下來半年，無須補貨！</p>';
+            return;
+        }
+
+        container.innerHTML = needRestock.map(i => `
+            <div class="handdrawn-item" style="border-color: #ef9a9a !important; background: #fff8f8 !important; margin-bottom: 8px;">
+                <div class="item-header">
+                    <span class="status-pill s-需補貨">需補貨</span>
+                    <span class="item-sub-label">子分類: ${esc(i.subCat)}</span>
+                    <div class="item-name">品項參考: ${esc(i.sampleName)}</div>
+                </div>
+                <div class="item-meta-row" style="color: #c62828;">
+                    <span>總現有庫存: ${i.totalStock} / 半年需求: ${i.needHalfYear}</span>
+                    <span style="font-weight: 700;">建議補貨缺口: ${i.needHalfYear - i.totalStock} 單位</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function smartOpen(code) {
+        const target = db.find(x => getItemId(x) === String(code));
+        if (!target) return;
+
+        const targetSubCat = getSubCat(target);
+        db.forEach(item => {
+            const itemSubCat = getSubCat(item);
+            if (item.status === '服用中' && (item.name === target.name || (targetSubCat && itemSubCat === targetSubCat))) {
+                item.status = '已完成';
+                item.endDate = new Date().toISOString().split('T')[0];
+                item.updatedAt = new Date().toISOString();
+            }
+        });
+
+        target.status = '服用中';
+        target.startDate = new Date().toISOString().split('T')[0];
+        target.endDate = '';
+        target.updatedAt = new Date().toISOString();
+
+        const idStr = getItemId(target);
+        await saveAndSync(`✅ 已成功將 [${idStr}] ${target.name} 開瓶服用！(同品項上一瓶已自動結案)`);
+        switchTab('stock');
+    }
+
+    async function saveAndSync(msg) {
+        if (!Array.isArray(db) || db.length === 0) {
+            alert('目前沒有可同步的資料，已取消寫入以保護雲端試算表。');
+            return;
+        }
+
+        localStorage.setItem('vitaVault_db', JSON.stringify(db));
+        initCategoryDropdowns();
+        renderAll();
+        if (msg) alert(msg);
+
+        if (GAS_URL.includes("YOUR_GAS") || isSyncing) return;
+
+        isSyncing = true;
+        document.getElementById('sync-status').innerText = "同步中...";
+        try {
+            const res = await fetch(GAS_URL, {
+                method: "POST",
+                redirect: "follow",
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                body: JSON.stringify(db)
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (json && json.status === 'error') {
+                    document.getElementById('sync-status').innerText = "雲端拒寫";
+                    alert('雲端拒絕寫入：' + (json.message || '資料異常'));
+                    return;
+                }
+            } catch (_) {
+                // 非 JSON 回應時仍視為已送出
+            }
+            document.getElementById('sync-status').innerText = "雲端已同步";
+        } catch (e) {
+            console.log("雲端同步失敗", e);
+            document.getElementById('sync-status').innerText = "同步失敗(本機已存)";
+        } finally {
+            isSyncing = false;
+        }
+    }
+
+    function toggleEditBox(code) {
+        const box = document.getElementById(`edit-box-${code}`);
+        if (box) {
+            box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        }
+    }
+
+    async function saveItemEdit(code) {
+        const item = db.find(x => getItemId(x) === String(code));
+        if (!item) return;
+
+        const nextName = document.getElementById(`edit-name-${code}`).value.trim();
+        if (!nextName) {
+            alert('品名不可為空');
+            return;
+        }
+
+        const nextStatus = document.getElementById(`edit-status-${code}`).value;
+        item.name = nextName;
+        item.status = nextStatus;
+        item.totalQty = document.getElementById(`edit-qty-${code}`).value.trim();
+        item.expiry = document.getElementById(`edit-expiry-${code}`).value;
+        item.needHalfYear = document.getElementById(`edit-need-${code}`).value;
+        if (nextStatus === '已完成' && !item.endDate) {
+            item.endDate = new Date().toISOString().split('T')[0];
+        }
+        item.updatedAt = new Date().toISOString();
+
+        await saveAndSync(`✏️ [${code}] 資料已更新並同步！`);
+    }
+
+    function renderAll() {
+        if (document.getElementById('tab-search').style.display === 'block') {
+            renderRestockAlerts();
+            renderSearchList();
+        }
+        if (document.getElementById('tab-home').style.display === 'block') {
+            renderHomeSection();
+        }
+        renderActiveList();
+    }
+
+    function renderHomeSection() {
+        const mainCat = document.getElementById('home-main-cat').value;
+        const subCat = document.getElementById('home-sub-cat').value;
+        const top3Container = document.getElementById('home-top3-list');
+        const filteredStockContainer = document.getElementById('home-filtered-stock-list');
+
+        if (!mainCat) {
+            top3Container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:10px;">請先選擇主分類或子分類以檢視推薦...</p>';
+            filteredStockContainer.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:10px;">請先選擇主分類或子分類以檢視庫存...</p>';
+            return;
+        }
+
+        let stockItems = db.filter(i => i.status === '庫存' && getMainCat(i) === mainCat);
+        if (subCat) {
+            stockItems = stockItems.filter(i => getSubCat(i) === subCat);
+        }
+
+        stockItems.sort((a, b) => {
+            if (!a.expiry) return 1;
+            if (!b.expiry) return -1;
+            return new Date(formatDateStr(a.expiry)) - new Date(formatDateStr(b.expiry));
+        });
+
+        const top3Items = stockItems.slice(0, 3);
+        top3Container.innerHTML = top3Items.length === 0
+            ? '<p style="text-align:center; color:#999; font-size:12px; padding:10px;">目前無符合的推薦庫存</p>'
+            : top3Items.map((i, idx) => {
+                const itemId = getItemId(i);
+                const subCatName = getSubCat(i) || '未分類';
+                const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
+                const qty = getTotalQty(i);
+                return `
+                <div class="handdrawn-item" style="margin-bottom: 10px;">
+                    <div class="item-header">
+                        <span class="status-pill s-服用中" style="font-size:9px;">TOP ${idx + 1}</span>
+                        <span class="item-sub-label">${esc(tagLabel)}</span>
+                        <div class="item-name">${esc(i.name)}</div>
+                    </div>
+                    <div class="item-meta-row">
+                        <span>數量: ${esc(qty === '' ? '-' : qty)} | 到期: ${esc(formatDateStr(i.expiry) || '未記錄')}</span>
+                        <button type="button" class="btn-main" style="width: auto; padding: 6px 12px; font-size: 11px;" onclick="smartOpen('${escJsArg(itemId)}')">一鍵開瓶</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+        filteredStockContainer.innerHTML = stockItems.length === 0
+            ? '<p style="text-align:center; color:#999; font-size:12px; padding:10px;">目前無對應的庫存品項</p>'
+            : stockItems.map(i => {
+                const itemId = getItemId(i);
+                const subCatName = getSubCat(i) || '未分類';
+                const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
+                const qty = getTotalQty(i);
+                return `
+                <div class="handdrawn-item">
+                    <div class="item-header">
+                        <span class="status-pill s-庫存">庫存</span>
+                        <span class="item-sub-label">${esc(tagLabel)}</span>
+                        <div class="item-name">${esc(i.name)}</div>
+                    </div>
+                    <div class="item-meta-row">
+                        <span>數量: ${esc(qty === '' ? '-' : qty)} | 到期: ${esc(formatDateStr(i.expiry) || '未記錄')}</span>
+                        <button type="button" class="btn-main" style="width: auto; padding: 6px 12px; font-size: 11px;" onclick="smartOpen('${escJsArg(itemId)}')">開瓶使用</button>
+                    </div>
+                </div>`;
+            }).join('');
+    }
+
+    function renderActiveList() {
+        const container = document.getElementById('active-list');
+        const activeItems = db.filter(i => i.status === '服用中');
+
+        if (activeItems.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:15px;">目前沒有服用中的保健品</p>';
+            return;
+        }
+
+        container.innerHTML = activeItems.map(i => {
+            const itemId = getItemId(i);
+            const subCatName = getSubCat(i) || '未分類';
+            const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
+            const qty = getTotalQty(i);
+            return `
+            <div class="handdrawn-item">
+                <div class="item-header">
+                    <span class="status-pill s-服用中">服用中</span>
+                    <span class="item-sub-label">${esc(tagLabel)}</span>
+                    <div class="item-name">${esc(i.name)}</div>
+                </div>
+                <div class="item-meta-row" style="margin-top: 10px;">
+                    <span>開始服用: ${esc(formatDateStr(i.startDate) || '未記錄')}</span>
+                    <span style="font-size:11px; color:#888;">數量: ${esc(qty === '' ? '-' : qty)} | 到期: ${esc(formatDateStr(i.expiry) || '未記錄')}</span>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderSearchList() {
+        const keywordInput = document.getElementById('search-keyword');
+        const keyword = keywordInput ? keywordInput.value.trim().toLowerCase() : '';
+        const container = document.getElementById('search-result-list');
+
+        if (keyword === '') {
+            container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">請輸入關鍵字以檢視與搜尋品項...</p>';
+            return;
+        }
+
+        const normalizedKeyword = keyword.replace(/^#/, '').trim();
+        const isDigitsOnly = /^\d+$/.test(normalizedKeyword);
+        const paddedNum = isDigitsOnly ? normalizedKeyword.padStart(3, '0') : '';
+
+        const filtered = db.filter(i => i.status !== '已完成').filter(i => {
+            const itemId = getItemId(i).toLowerCase();
+            const idNumberPart = itemId.replace(/^[a-z]+-/, '');
+
+            const idMatch = isDigitsOnly
+                ? (
+                    itemId.includes(normalizedKeyword) ||
+                    (idNumberPart !== '' && (
+                        idNumberPart === paddedNum ||
+                        Number(idNumberPart) === Number(normalizedKeyword)
+                    ))
+                )
+                : itemId.includes(normalizedKeyword);
+
+            return idMatch ||
+                String(i.name || '').toLowerCase().includes(keyword) ||
+                getSubCat(i).toLowerCase().includes(keyword) ||
+                getMainCat(i).toLowerCase().includes(keyword) ||
+                String(i.status || '').toLowerCase().includes(keyword);
+        });
+
+        filtered.sort((a, b) => {
+            if (!a.expiry) return 1;
+            if (!b.expiry) return -1;
+            return new Date(formatDateStr(a.expiry)) - new Date(formatDateStr(b.expiry));
+        });
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#999; font-size:12px; padding:20px;">找不到符合的有效品項</p>';
+            return;
+        }
+
+        container.innerHTML = filtered.map(i => {
+            const itemId = getItemId(i);
+            const subCatName = getSubCat(i) || '未分類';
+            const tagLabel = itemId ? `${itemId} · ${subCatName}` : subCatName;
+            const statusClass = i.status === '服用中' ? 's-服用中' : 's-庫存';
+            const expiry = formatDateStr(i.expiry);
+            const totalQty = getTotalQty(i);
+
+            return `
+                <div class="handdrawn-item">
+                    <div class="item-header">
+                        <span class="status-pill ${statusClass}">${esc(i.status || '未設定')}</span>
+                        <span class="item-sub-label">${esc(tagLabel)}</span>
+                        <div class="item-name">${esc(i.name)}</div>
+                    </div>
+                    <div class="item-meta-row" style="margin-top: 8px;">
+                        <span>數量: ${esc(totalQty === '' ? '-' : totalQty)} | 到期: ${esc(expiry || '未記錄')}</span>
+                        <button type="button" class="btn-outline" style="padding: 4px 10px; font-size: 10px;" onclick="toggleEditBox('${escJsArg(itemId)}')">編輯</button>
+                    </div>
+
+                    <div id="edit-box-${esc(itemId)}" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #d1c7b7;">
+                        <div style="margin-bottom: 10px;">
+                            <label for="edit-name-${esc(itemId)}">品名：</label>
+                            <input type="text" id="edit-name-${esc(itemId)}" value="${esc(i.name || '')}">
+                        </div>
+                        <div class="input-row">
+                            <div class="col-1">
+                                <label for="edit-status-${esc(itemId)}">狀態：</label>
+                                <select id="edit-status-${esc(itemId)}">
+                                    <option value="庫存" ${i.status === '庫存' ? 'selected' : ''}>庫存</option>
+                                    <option value="服用中" ${i.status === '服用中' ? 'selected' : ''}>服用中</option>
+                                    <option value="已完成" ${i.status === '已完成' ? 'selected' : ''}>已完成</option>
+                                </select>
+                            </div>
+                            <div class="col-1">
+                                <label for="edit-qty-${esc(itemId)}">現有數量：</label>
+                                <input type="text" id="edit-qty-${esc(itemId)}" value="${esc(totalQty)}">
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="col-1">
+                                <label for="edit-expiry-${esc(itemId)}">到期日期：</label>
+                                <input type="date" id="edit-expiry-${esc(itemId)}" value="${esc(expiry)}">
+                            </div>
+                            <div class="col-1">
+                                <label for="edit-need-${esc(itemId)}">半年預需量：</label>
+                                <input type="number" id="edit-need-${esc(itemId)}" value="${esc(i.needHalfYear || 1)}">
+                            </div>
+                        </div>
+                        <div style="text-align: right; margin-top: 10px;">
+                            <button type="button" class="btn-main" style="width: auto; padding: 8px 16px; font-size: 11px;" onclick="saveItemEdit('${escJsArg(itemId)}')">儲存變更</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    window.onload = initCloudSync;
 </script>
 </body>
 </html>
