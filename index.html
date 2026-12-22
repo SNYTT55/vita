@@ -190,14 +190,51 @@
 
     <!-- 導覽列 -->
     <div class="nav-tabs">
-        <button class="tab-btn active" onclick="switchTab('home')">RECOMMEND</button>
-        <button class="tab-btn" onclick="switchTab('search')">REVIEW</button>
-        <button class="tab-btn" onclick="switchTab('stock')">LIST</button>
+        <button type="button" class="tab-btn active" data-tab="home" aria-controls="tab-home" aria-pressed="true" onclick="switchTab('home')">RECOMMEND</button>
+        <button type="button" class="tab-btn" data-tab="search" aria-controls="tab-search" aria-pressed="false" onclick="switchTab('search')">REVIEW</button>
+        <button type="button" class="tab-btn" data-tab="stock" aria-controls="tab-stock" aria-pressed="false" onclick="switchTab('stock')">LIST</button>
     </div>
 
     <div class="container">
-        <!-- 標籤頁 1 (預設)：總覽與搜尋編輯區 -->
-        <div id="tab-search" class="tab-content">
+        <!-- 標籤頁 1 (預設)：智慧推薦區 -->
+        <div id="tab-home" class="tab-content">
+            <div class="card" style="border: 1.5px solid var(--mj-accent);">
+                <div class="section-title">
+                    <span class="section-title-text">開瓶推薦與庫存檢視</span>
+                </div>
+
+                <!-- 分類下拉選單區 -->
+                <div class="input-row" style="margin-bottom: 15px;">
+                    <div class="col-1">
+                        <label for="home-main-cat">主分類 (Main Cat)</label>
+                        <select id="home-main-cat" onchange="onMainCatChange()">
+                            <option value="">全部主分類</option>
+                        </select>
+                    </div>
+                    <div class="col-1">
+                        <label for="home-sub-cat">子分類 (Sub Cat)</label>
+                        <select id="home-sub-cat" onchange="onSubCatChange()">
+                            <option value="">全部子分類</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Top 3 推薦區 -->
+                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 20px;">
+                    ■ Top 3 優先開瓶建議
+                </div>
+                <div id="home-top3-list">尚未連線</div>
+
+                <!-- 對應分類庫存清單 -->
+                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 25px;">
+                    ■ 對應庫存品項清單
+                </div>
+                <div id="home-filtered-stock-list">尚未連線</div>
+            </div>
+        </div>
+
+        <!-- 標籤頁 2：總覽與搜尋編輯區 -->
+        <div id="tab-search" class="tab-content" style="display:none;">
             <div class="card">
                 <div class="section-title">
                     <span class="section-title-text">SEARCH & REVIEW</span>
@@ -223,43 +260,6 @@
                     <div id="search-restock-list">尚未連線</div>
                 </div>
             </details>
-        </div>
-
-        <!-- 標籤頁 2：智慧推薦區 -->
-        <div id="tab-home" class="tab-content" style="display:none;">
-            <div class="card" style="border: 1.5px solid var(--mj-accent);">
-                <div class="section-title">
-                    <span class="section-title-text">開瓶推薦與庫存檢視</span>
-                </div>
-
-                <!-- 分類下拉選單區 -->
-                <div class="input-row" style="margin-bottom: 15px;">
-                    <div class="col-1">
-                        <label>主分類 (Main Cat)</label>
-                        <select id="home-main-cat" onchange="onMainCatChange()">
-                            <option value="">全部主分類</option>
-                        </select>
-                    </div>
-                    <div class="col-1">
-                        <label>子分類 (Sub Cat)</label>
-                        <select id="home-sub-cat" onchange="renderHomeSection()">
-                            <option value="">全部子分類</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Top 3 推薦區 -->
-                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 20px;">
-                    ■ Top 3 優先開瓶建議
-                </div>
-                <div id="home-top3-list">尚未連線</div>
-
-                <!-- 對應分類庫存清單 -->
-                <div style="font-size: 12px; font-weight: 700; color: var(--mj-accent); margin-bottom: 10px; margin-top: 25px;">
-                    ■ 對應庫存品項清單
-                </div>
-                <div id="home-filtered-stock-list">尚未連線</div>
-            </div>
         </div>
 
         <!-- 標籤頁 3：目前服用中 -->
@@ -372,7 +372,7 @@ function calculateDemand(rows){
   }
   return result;
 }
-let db=[], tab='search', pending=null, busy=false, authenticated=false, connected=false, journalError=false, apiKey='', prefix='', remember=false, cacheAvailable=false;
+let db=[], tab='home', pending=null, busy=false, authenticated=false, connected=false, journalError=false, apiKey='', prefix='', remember=false, cacheAvailable=false;
 const baseKey='VitaVault2GitHub:'+GAS_URL+':';
 const settingsKey=baseKey+'key';
 const storageWarning='本機儲存不可用；未送出更新。';
@@ -549,9 +549,39 @@ async function init(){
     else settings();
   }catch(_){notice('本機儲存不可用；請手動連線。');}
 }
-function switchTab(t){tab=t;document.querySelectorAll('.tab-content').forEach(e=>e.style.display=e.id==='tab-'+t?'block':'none');document.querySelectorAll('.tab-btn').forEach((e,j)=>e.classList.toggle('active',['search','home','stock'][j]===t));renderAll()}
-function opts(id,values,placeholder){const el=$(id),old=el.value;el.replaceChildren(new Option(placeholder,''),...Array.from(new Set(values.filter(Boolean))).sort().map(v=>new Option(v,v)));if([...el.options].some(o=>o.value===old))el.value=old}
-function onMainCatChange(){$('home-sub-cat').value='';renderHomeSection()}
+function switchTab(t){
+  if(!['home','search','stock'].includes(t))return;
+  tab=t;document.querySelectorAll('.tab-content').forEach(e=>e.style.display=e.id==='tab-'+t?'block':'none');
+  document.querySelectorAll('.tab-btn').forEach(e=>{const active=e.dataset.tab===t;e.classList.toggle('active',active);e.setAttribute('aria-pressed',String(active))});renderAll();
+}
+// UI preferences only; leave API URL, key, authentication and sync unchanged.
+// Persist category names only when the user already opted in to remember this private device.
+let homeFilterScope='',homeFilterLoaded=false,homeFilterMemory={main:'',sub:''};
+function updateHomeFilterScope(){
+  const next=prefix||'';
+  if(homeFilterScope!==next){
+    // Clearing the connection also removes its category preference.
+    if(!next&&homeFilterScope){try{localStorage.removeItem(homeFilterScope+'home-filter')}catch(_){}}
+    homeFilterScope=next;homeFilterLoaded=false;homeFilterMemory={main:'',sub:''};
+  }
+  if(!remember&&next){try{localStorage.removeItem(next+'home-filter')}catch(_){}}
+}
+function loadHomeFilter(){
+  if(homeFilterLoaded||!cacheAvailable)return;
+  homeFilterLoaded=true;
+  if(!remember||!homeFilterScope)return;
+  try{
+    const saved=JSON.parse(localStorage.getItem(homeFilterScope+'home-filter')||'null');
+    if(saved&&typeof saved.main==='string'&&typeof saved.sub==='string')homeFilterMemory={main:saved.main,sub:saved.sub};
+  }catch(_){}
+}
+function saveHomeFilter(){
+  if(!remember||!homeFilterScope||!cacheAvailable)return;
+  try{localStorage.setItem(homeFilterScope+'home-filter',JSON.stringify(homeFilterMemory))}catch(_){}
+}
+function opts(id,values,placeholder,desired){const el=$(id),old=desired===undefined?el.value:desired;el.replaceChildren(new Option(placeholder,''),...Array.from(new Set(values.filter(Boolean))).sort().map(v=>new Option(v,v)));el.value=[...el.options].some(o=>o.value===old)?old:''}
+function onMainCatChange(){homeFilterMemory={main:$('home-main-cat').value,sub:''};renderHomeSection();saveHomeFilter()}
+function onSubCatChange(){homeFilterMemory={main:$('home-main-cat').value,sub:$('home-sub-cat').value};renderHomeSection();saveHomeFilter()}
 const empty=s=>'<p class="empty">'+esc(s)+'</p>';
 function put(id,html){$(id).innerHTML=html}
 function expiry(i){const d=days(i.expiry);return d===null?'效期未知':d<0?'已過期':d<=30?'剩餘 '+d+' 天':d<=90?'效期提醒 '+d+' 天':''}
@@ -580,7 +610,7 @@ function card(i,mode,rank){
   const idx=db.indexOf(i), open=eligible(i), same=db.some(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(i)), disable=disabled()?' disabled':'';
   const editButton='<button type="button" class="btn-outline" data-action="edit" data-i="'+idx+'"'+disable+'>編輯</button>';
   const openButton='<button type="button" class="btn-outline btn-accent" data-action="open" data-i="'+idx+'"'+(!open||disabled()?' disabled':'')+'>'+(open?'一鍵開瓶':'不可開瓶')+'</button>';
-  const controls=mode==='open'?openButton:mode==='review'&&i.status==='庫存'&&i._source==='工作表1'?'<span class="quick-actions">'+editButton+openButton+'</span>':editButton;
+  const controls=(mode==='open'||mode==='review'&&i.status==='庫存'&&i._source==='工作表1')?'<span class="quick-actions">'+editButton+openButton+'</span>':editButton;
   return '<div class="handdrawn-item" data-card="'+idx+'"><div class="item-header">'+(rank?'<span class="item-sub-label">TOP '+rank+'</span>':'')+'<span class="status-pill '+(statuses.includes(i.status)?'s-'+i.status:'')+'">'+esc(i.status||'未設定')+'</span><span class="item-sub-label">'+esc(i.id)+' · '+esc(i.subCat||'未分類')+'</span><div class="item-name">'+esc(i.name)+'</div></div>'+
     '<div class="item-meta-row"><span>原始容量: '+esc(str(i.totalQty)===''?'未記錄':i.totalQty)+' '+esc(i.unit)+' ｜到期: '+esc(iso(i.expiry)||'未記錄')+'</span>'+controls+'</div>'+
     '<div class="item-meta-row"><span>'+esc(i.freq||'頻率未填')+' · 每次 '+esc(str(i.dose)===''?'未填':i.dose)+' '+esc(i.unit)+' · '+(routine(i.isRoutine)===true?'常態':routine(i.isRoutine)===false?'非常態':'常態未設定')+'</span>'+expiryBadge(i)+'</div>'+
@@ -597,10 +627,17 @@ function renderSearchList(){
   put('search-result-list',!q&&!f?empty('請輸入關鍵字以檢視品項，或選擇狀態'):rows.map(i=>card(i,'review')).join('')||empty('找不到符合品項'));
 }
 function renderHomeSection(){
+  updateHomeFilterScope();loadHomeFilter();
   const live=db.filter(i=>i.status!=='已完成');
-  opts('home-main-cat',live.map(i=>i.mainCat),'全部主分類');const m=$('home-main-cat').value;
-  opts('home-sub-cat',live.filter(i=>!m||i.mainCat===m).map(i=>i.subCat),'全部子分類');
+  opts('home-main-cat',live.map(i=>i.mainCat),'全部主分類',homeFilterMemory.main);const m=$('home-main-cat').value;
+  // If the stored main category disappeared, do not silently apply its subcategory across unrelated main categories.
+  const desiredSub=homeFilterMemory.main&&!m?'':homeFilterMemory.sub;
+  opts('home-sub-cat',live.filter(i=>!m||i.mainCat===m).map(i=>i.subCat),'全部子分類',desiredSub);
   const sub=$('home-sub-cat').value,stock=live.filter(i=>i.status==='庫存'&&(!m||i.mainCat===m)&&(!sub||i.subCat===sub)).sort(cmp);
+  if(cacheAvailable){
+    homeFilterMemory={main:m,sub};
+    saveHomeFilter();
+  }
   put('home-top3-list',stock.filter(eligible).slice(0,3).map((i,j)=>card(i,'open',j+1)).join('')||empty(cacheAvailable?'無可推薦庫存':'連線後顯示推薦'));
   put('home-filtered-stock-list',stock.map(i=>card(i,'open')).join('')||empty(cacheAvailable?'無庫存':'連線後顯示庫存'));
 }
@@ -608,7 +645,7 @@ function renderActiveList(){
   const a=db.filter(i=>i.status==='服用中'&&i._source==='工作表1').sort((a,b)=>(iso(a.startDate)||'9999').localeCompare(iso(b.startDate)||'9999')||cmp(a,b));
   put('active-list',a.map(i=>card(i,'edit')).join('')||empty(cacheAvailable?'目前無服用中品項':'連線後顯示服用中品項'));
 }
-function renderAll(){if(tab==='search'){renderRestockAlerts();renderSearchList()}else if(tab==='home'){renderHomeSection()}else renderActiveList()}
+function renderAll(){updateHomeFilterScope();if(tab==='search'){renderRestockAlerts();renderSearchList()}else if(tab==='home'){renderHomeSection()}else renderActiveList()}
 function modal(html,fn,label='確認'){
   const d=$('vv-dialog');if(d.open)d.close();
   d.innerHTML=html+'<div class="editor-actions"><button class="btn-outline" id="vv-cancel" type="button">取消</button><button class="btn-main" id="vv-confirm" type="button">'+esc(label)+'</button></div>';
@@ -619,7 +656,7 @@ function openItem(i,patch={}){
   const target={...i,...patch,status:'庫存',_source:'工作表1'};
   if(!eligible(target)){alert('容量或效期不符合開瓶條件');return false}
   const old=db.filter(x=>x.id!==i.id&&x.status==='服用中'&&x._source==='工作表1'&&key(x)===key(target));
-  const apply=ids=>{const ok=commit([makeChange(i,{...patch,status:'服用中',startDate:(patch.startDate&&patch.startDate!==i.startDate)?patch.startDate:today(),endDate:''}),...old.filter(x=>ids.includes(x.id)).map(x=>makeChange(x,{status:'已完成',endDate:today()}))],{id:i.id,activeIds:old.map(x=>x.id)});if(ok&&tab!=='search')switchTab('stock');return ok};
+  const apply=ids=>{const ok=commit([makeChange(i,{...patch,status:'服用中',startDate:(patch.startDate&&patch.startDate!==i.startDate)?patch.startDate:today(),endDate:''}),...old.filter(x=>ids.includes(x.id)).map(x=>makeChange(x,{status:'已完成',endDate:today()}))],{id:i.id,activeIds:old.map(x=>x.id)});return ok};
   modal('<h3>開瓶確認</h3><p>'+esc(i.id)+' · '+esc(target.name)+'</p>'+(old.length?'<p>請勾選要結案的同產品舊瓶，未勾選者繼續保留。</p>'+old.map((x,j)=>'<label class="check-label"><input type="checkbox" data-old="'+j+'"> '+esc(x.id)+' '+esc(x.name)+'｜'+esc(x.startDate)+'</label>').join(''):'<p>目前沒有同產品的服用中舊瓶。</p>'),()=>apply([...$('vv-dialog').querySelectorAll('[data-old]:checked')].map(e=>old[Number(e.dataset.old)].id)),'確認開瓶');
   return false;
 }
