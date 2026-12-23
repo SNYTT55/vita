@@ -243,6 +243,12 @@
         #vv-restock-card>summary{color:var(--mj-accent);font-size:13px}
         #vv-restock-count{font-weight:400;color:#996B1E}
         @media(max-width:340px){#vv-allocator .vv-queue-row{grid-template-columns:minmax(0,1fr)}.vv-plan-title .status-pill{font-size:10px}}
+        .vv-key-line{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:11px;color:var(--mj-text-sub);flex-wrap:wrap;margin:2px 0 0}
+        .vv-key-line button{border:0;background:transparent;color:var(--mj-accent);padding:4px 2px;font-size:11px;font-weight:650;cursor:pointer}
+        .vv-key-line button:disabled{opacity:.45;cursor:default}
+        .vv-med-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+        .vv-med-filters>div{min-width:0}.vv-med-filters select{width:100%;min-width:0}
+        .vv-med-group-name{font-size:13px;overflow-wrap:anywhere}
         [hidden] {display:none!important;}
     </style>
 </head>
@@ -251,13 +257,14 @@
     <!-- 頂部標題與同步狀態 -->
     <div class="container" style="padding-bottom: 0px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent); margin: 0;">VitaVault <small style="font-size:10px;color:var(--mj-text-sub);">1.5</small></h1>
+            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent); margin: 0;">VitaVault <small style="font-size:10px;color:var(--mj-text-sub);">1.5.1</small></h1>
             <button type="button" id="sync-status" class="sync-badge" style="border:0;cursor:pointer;" onclick="retrySync()">載入中...</button>
         </div>
     </div>
 
     <div class="container" style="padding-top:0;padding-bottom:0;">
         <div id="sync-detail" role="status" style="font-size:11px;color:var(--mj-text-sub);"></div>
+        <div class="vv-key-line"><span id="vv-key-state"></span><button id="vv-key-settings" type="button" onclick="configureAccessKey()">金鑰設定</button><button id="vv-key-forget" type="button" onclick="forgetAccessKey()" hidden>忘記本機金鑰</button></div>
         <div id="migration-tools" class="vv-actions" hidden>
             <button type="button" class="btn-outline vv-action" onclick="exportPreviousPending()">匯出舊版待同步</button>
             <button type="button" class="btn-outline vv-action" onclick="acknowledgePrevious()">已人工核對舊版資料</button>
@@ -377,6 +384,9 @@
     const V14_KEY='vitaVault_v14_state';
     const V13_KEY='vitaVault_v13_state';
     const KEY_SESSION = 'vitaVault_v12_key:'+GAS_URL;
+    // Deliberate device-only opt-in. Not part of the synchronized cache or export.
+    const KEY_REMEMBER_LOCAL='vitaVault_v151_remembered_key:'+GAS_URL;
+    let rememberOnSuccess=false, keyStorageWarning='';
     let db = [], routines=[], medicines=[], state = null, persistedRaw = null;
     let cabinet='supplement';
     let planFilter='all';
@@ -436,6 +446,7 @@
         document.getElementById('sync-tools').hidden = !state?.pending&&!state?.planQueue?.length;
         document.getElementById('migration-tools').hidden = !previousPending;
         document.getElementById('sync-discard').disabled = isSyncing || !writeEnabled;
+        updateKeyControls();
     }
     function loadCache() {
         try {
@@ -466,7 +477,10 @@
             storageOK=false;
             pendingError='本機快取無法安全讀取；未覆寫原紀錄。'+err.message;
         }
-        try { accessKey=sessionStorage.getItem(KEY_SESSION)||''; } catch (_) {}
+        const saved=readRememberedKey();
+        try { accessKey=saved||sessionStorage.getItem(KEY_SESSION)||''; } catch (_) {accessKey=saved;}
+        if(accessKey.length<24)accessKey='';
+        updateKeyControls();
     }
     function persist(next) {
         if (!storageOK || !writeEnabled || tabBlocked || previousPending) throw new Error('本機儲存不可用，已停止變更');
@@ -491,28 +505,80 @@
         if (previousPending) {alert('請先匯出並人工核對 舊版尚未確認的修改。');return false;}
         if (!writeEnabled || tabBlocked || !storageOK) {alert('此分頁目前唯讀，請重新開啟主要分頁。'); return false;}
         if (isSyncing || batchRunning) {alert('同步中，請等待完成後再修改。'); return false;}
+        if (!accessKey) {alert('請先設定金鑰並同步後再修改。');return false;}
         if (state?.pending || state?.planQueue?.length) {alert('已有待同步操作，請先點擊同步狀態完成或處理。'); return false;}
         if (!state) {alert('請先完成新版雲端同步；舊版本快取僅供檢視。'); return false;}
         if(state.issues?.[cabinet]){alert('此櫃資料暫時無法確認：'+state.issues[cabinet].message);return false;}
         return true;
     }
+    function readRememberedKey(){
+        try{const k=localStorage.getItem(KEY_REMEMBER_LOCAL);return typeof k==='string'&&k.length>=24?k:'';}catch(_){return '';}
+    }
+    function updateKeyControls(){
+        const statusEl=document.getElementById('vv-key-state'),settings=document.getElementById('vv-key-settings'),forget=document.getElementById('vv-key-forget');
+        const saved=readRememberedKey();
+        if(statusEl)statusEl.textContent=keyStorageWarning||(saved&&saved===accessKey?'已記住本機':accessKey?(rememberOnSuccess?'同步成功後記住本機':'僅本次使用'):'未設定金鑰');
+        if(settings)settings.disabled=isSyncing||batchRunning;
+        if(forget){forget.hidden=!accessKey&&!saved;forget.disabled=isSyncing||batchRunning;}
+    }
+    function removeRememberedKey(){
+        try{localStorage.removeItem(KEY_REMEMBER_LOCAL);if(localStorage.getItem(KEY_REMEMBER_LOCAL)!==null)throw Error('無法移除');return true;}
+        catch(_){keyStorageWarning='未能移除本機金鑰，請檢查瀏覽器儲存設定';return false;}
+    }
     function requestKey() {
-        const k=prompt('請輸入你在 GAS 指令碼屬性設定的 VV2_API_KEY（本分頁工作階段使用，不會寫入 HTML 或網址）', '');
+        const k=prompt('請輸入 GAS 指令碼屬性的 VV2_API_KEY（不會寫入 HTML、網址或同步資料）', '');
         if (k===null) return false;
         if (k.length<24) {alert('存取金鑰長度至少 24 字元。'); return false;}
-        accessKey=k;
-        try {sessionStorage.setItem(KEY_SESSION,k);} catch (_) {}
+        keyStorageWarning='';
+        const remember=confirm('是否記住此裝置的金鑰？\n\n只建議在自己的電腦或手機使用。金鑰會儲存在目前瀏覽器的網站資料中，並非加密保管；同來源的程式或可存取瀏覽器資料的人可能取得。取消＝僅本次使用。');
+        if(!remember&&!removeRememberedKey()){alert(keyStorageWarning);updateKeyControls();return false;}
+        // Never persist an unverified credential. Remove a stale session before using a new key.
+        accessKey=k;rememberOnSuccess=remember;
+        try{sessionStorage.removeItem(KEY_SESSION);}catch(_){}
+        updateKeyControls();
         return true;
     }
+    function rememberVerifiedKey(key){
+        // A concurrent storage event or forget action must not resurrect a cleared credential.
+        if(accessKey!==key)return;
+        try{sessionStorage.setItem(KEY_SESSION,key);}catch(_){}
+        if(rememberOnSuccess){
+            try{localStorage.setItem(KEY_REMEMBER_LOCAL,key);if(localStorage.getItem(KEY_REMEMBER_LOCAL)!==key)throw Error('未能驗證');rememberOnSuccess=false;keyStorageWarning='';}
+            catch(_){rememberOnSuccess=false;keyStorageWarning='無法記住本機，僅本次使用';}
+        }
+        updateKeyControls();
+    }
+    function rejectAccessKey(key){
+        if(accessKey===key){accessKey='';rememberOnSuccess=false;keyStorageWarning='';}
+        try{if(sessionStorage.getItem(KEY_SESSION)===key)sessionStorage.removeItem(KEY_SESSION);}catch(_){}
+        if(readRememberedKey()===key)removeRememberedKey();
+        updateKeyControls();
+    }
+    async function configureAccessKey(){
+        if(isSyncing||batchRunning||!guardUnsavedEdit())return false;
+        if(!requestKey())return false;
+        return retrySync();
+    }
+    function forgetAccessKey(){
+        if(isSyncing||batchRunning)return false;
+        if(!confirm('忘記此瀏覽器的金鑰？保留本機庫存快取與待同步紀錄，下次同步需重新輸入。'))return false;
+        keyStorageWarning='';
+        const removed=removeRememberedKey();
+        let sessionRemoved=true;
+        try{sessionStorage.removeItem(KEY_SESSION);sessionRemoved=sessionStorage.getItem(KEY_SESSION)===null;}catch(_){sessionRemoved=false;}
+        accessKey='';rememberOnSuccess=false;updateKeyControls();
+        if(!removed||!sessionRemoved){alert('未能確認全部金鑰已移除。請檢查瀏覽器的網站資料設定；先匯出待同步資料再清除網站資料。');status('金鑰移除未確認');return false;}
+        status(state?.pending?'待同步・設定金鑰':'點此設定金鑰','本機金鑰已移除；原快取及待同步紀錄保留。');return true;
+    }
     async function cloudRequest(payload) {
-        const controller=new AbortController();
+        const sentKey=accessKey,controller=new AbortController();
         // GAS lock plus sheet operations may take time.
         const timeout=setTimeout(()=>controller.abort(),60000);
         try {
             const res=await fetch(GAS_URL,{
                 method:'POST',redirect:'follow',cache:'no-store',
                 headers:{'Content-Type':'text/plain;charset=UTF-8'},
-                body:JSON.stringify({protocol:PROTOCOL,key:accessKey,...payload}),
+                body:JSON.stringify({protocol:PROTOCOL,key:sentKey,...payload}),
                 signal:controller.signal
             });
             if (!res.ok) throw new Error('HTTP '+res.status);
@@ -523,9 +589,10 @@
             if (!result || result.status!=='success' || result.protocol!==PROTOCOL || !validIssues ||
                 (issues.supplement?result.data!==null||result.plans!==null:!validRows(result.data)||!validExtraRows(result.plans,'plan')) ||
                 (issues.medicine?result.medicines!==null:!validExtraRows(result.medicines,'med'))) {
-                const e=new Error(result?.message || '雲端未確認成功');e.code=result?.code || 'UNKNOWN';throw e;
+                const e=new Error(result?.message || '雲端未確認成功');e.code=result?.code || 'UNKNOWN';if(e.code==='AUTH_REQUIRED')rejectAccessKey(sentKey);throw e;
             }
             if((payload.action==='patch'||payload.action==='patchPlan')&&issues.supplement||payload.action==='patchMedicine'&&issues.medicine)throw new Error('修改櫃別尚未確認');
+            rememberVerifiedKey(sentKey);
             return {cloud:issues.supplement?(state?.cloud||[]):result.data,plans:issues.supplement?(state?.plans||[]):result.plans,medicines:issues.medicine?(state?.medicines||[]):result.medicines,issues};
         } finally { clearTimeout(timeout); }
     }
@@ -554,8 +621,6 @@
         } catch(err) {
             pendingError=err.message;
             if (err.code==='AUTH_REQUIRED') {
-                accessKey='';
-                try {sessionStorage.removeItem(KEY_SESSION);} catch (_) {}
                 status('點此設定金鑰',err.message);
             } else if (err.code==='CONFLICT') {
                 status('資料衝突・待處理',err.message);
@@ -565,7 +630,7 @@
             return false;
         } finally {
             isSyncing=false;
-            document.getElementById('sync-discard').disabled=!writeEnabled;
+            document.getElementById('sync-discard').disabled=!writeEnabled;updateKeyControls();
         }
     }
     // Badge also provides a deliberate retry path; no automatic conflict overwrite.
@@ -607,7 +672,7 @@
             persist({protocol:PROTOCOL,source:GAS_URL,...cloud,pending:null,planQueue:[],savedAt:new Date().toISOString()});
             pendingError=''; refreshView(); status(Object.keys(state.issues||{}).length?'部分櫃別唯讀':'雲端已同步',cabinetIssueMessage());
         } catch(err) {status('待同步・未放棄',err.message);}
-        finally {isSyncing=false;document.getElementById('sync-discard').disabled=!writeEnabled;}
+        finally {isSyncing=false;document.getElementById('sync-discard').disabled=!writeEnabled;updateKeyControls();}
     }
     async function initCloudSync() {
         loadCache();
@@ -627,6 +692,15 @@
             activate(); // Fallback checks localStorage changes; use one tab at a time.
         }
         window.addEventListener('storage',e=>{
+            if(e.key===KEY_REMEMBER_LOCAL||e.key===null){
+                // A changed or removed remembered key in another tab requires a fresh login.
+                if((e.key===null||e.oldValue===accessKey)&&e.newValue!==accessKey){
+                    accessKey='';rememberOnSuccess=false;keyStorageWarning='';
+                    try{sessionStorage.removeItem(KEY_SESSION);}catch(_){}
+                    status('金鑰已在其他分頁變更','請重新載入或設定金鑰。');
+                }
+                updateKeyControls();
+            }
             if ((e.key===STATE_KEY && e.newValue!==persistedRaw) || e.key===PREVIOUS_KEY || e.key===OLDER_KEY || e.key===V13_KEY || e.key===V14_KEY) {
                 tabBlocked=true;
                 status('另一分頁已更新','為保護待同步資料，請重新整理');
@@ -1571,7 +1645,7 @@ function vvRecommendation(owner,rows,plans,usable,sort){
     }
 
     // Medicine cabinet: exact-product inventory search only; no medication or treatment recommendations.
-    let medQuery='',medSelection='';
+    let medQuery='',medSelection='',medMainFilter=null,medSubFilter=null;
     function medById(id){return medicines.find(m=>m.id===id);}
     function medExpiry(m){
         if(!validDateISO(m.expiry)||(m.openedExpiry&&!validDateISO(m.openedExpiry)))return '';
@@ -1598,15 +1672,50 @@ function vvRecommendation(owner,rows,plans,usable,sort){
         return (da===null?Infinity:da)-(bb===null?Infinity:bb)||dateA.localeCompare(dateB)||a.id.localeCompare(b.id,'zh-TW',{numeric:true});
     }
     function medKey(m){return JSON.stringify([m.name,m.spec,m.unit]);}
-    function medGroups(){
-        const groups=new Map();for(const m of medicines)if(!groups.has(medKey(m)))groups.set(medKey(m),m);
-        return [...groups.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name,'zh-TW'));
+    function medClass(m,level){return String((level==='main'?m.category:m.subCat)||'').trim();}
+    function medClassOptions(rows,level){return [...new Set(rows.map(m=>medClass(m,level)))].sort((a,b)=>a.localeCompare(b,'zh-TW'));}
+    function medMainRows(){return medicines.filter(m=>medMainFilter===null||medClass(m,'main')===medMainFilter);}
+    function medFilterRows(){return medMainRows().filter(m=>medSubFilter===null||medClass(m,'sub')===medSubFilter);}
+    function medGroups(rows=medicines){
+        const groups=new Map();for(const m of rows)if(!groups.has(medKey(m)))groups.set(medKey(m),m);
+        return [...groups.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name,'zh-TW')||a[1].spec.localeCompare(b[1].spec,'zh-TW')||a[1].unit.localeCompare(b[1].unit,'zh-TW'));
     }
-    function medOptions(){
-        const groups=new Map();for(const [key,m] of medGroups()){const label=[m.category||'未分類',m.subCat||'未分類'].join(' / ');if(!groups.has(label))groups.set(label,[]);groups.get(label).push([key,m]);}
-        return [...groups.entries()].sort(([a],[b])=>a.localeCompare(b,'zh-TW')).map(([label,rows])=>'<optgroup label="'+esc(label)+'">'+rows.map(([k,m])=>'<option value="'+esc(k)+'" '+(medSelection===k?'selected':'')+'>'+esc([m.name,m.spec,m.unit].filter(Boolean).join(' · '))+'</option>').join('')+'</optgroup>').join('');
+    function medClassSelectOptions(rows,level,selected){
+        return '<option value="" '+(selected===null?'selected':'')+'>全部'+(level==='main'?'主':'子')+'分類</option>'+
+            medClassOptions(rows,level).map(v=>'<option value="'+esc(JSON.stringify(v))+'" '+(v===selected?'selected':'')+'>'+esc(v||'未分類')+'</option>').join('');
     }
-    function medCandidates(key){return key?medicines.filter(m=>medKey(m)===key&&!medIssue(m)).sort(medSort):[];}
+    function medOptions(rows=medFilterRows()){
+        const groups=new Map();for(const [key,m] of medGroups(rows)){const label=[m.category||'未分類',m.subCat||'未分類'].join(' / ');if(!groups.has(label))groups.set(label,[]);groups.get(label).push([key,m]);}
+        return [...groups.entries()].sort(([a],[b])=>a.localeCompare(b,'zh-TW')).map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(([k,m])=>'<option value="'+esc(k)+'" '+(medSelection===k?'selected':'')+'>'+esc([m.name,m.spec,m.unit].filter(Boolean).join(' · '))+'</option>').join('')+'</optgroup>').join('');
+    }
+    function medCandidates(key,rows=medicines){return key?rows.filter(m=>medKey(m)===key&&!medIssue(m)).sort(medSort):[];}
+    function syncMedicineFilters(){
+        if(medMainFilter!==null&&!medClassOptions(medicines,'main').includes(medMainFilter)){medMainFilter=null;medSubFilter=null;medSelection='';}
+        if(medSubFilter!==null&&!medClassOptions(medMainRows(),'sub').includes(medSubFilter)){medSubFilter=null;medSelection='';}
+        if(!medGroups(medFilterRows()).some(([k])=>k===medSelection))medSelection='';
+    }
+    function renderMedicineFilters(){
+        syncMedicineFilters();
+        const main=document.getElementById('med-main-cat'),sub=document.getElementById('med-sub-cat'),product=document.getElementById('med-select');
+        if(!main||!sub||!product)return;
+        main.innerHTML=medClassSelectOptions(medicines,'main',medMainFilter);
+        sub.innerHTML=medClassSelectOptions(medMainRows(),'sub',medSubFilter);
+        main.value=medMainFilter===null?'':JSON.stringify(medMainFilter);
+        sub.value=medSubFilter===null?'':JSON.stringify(medSubFilter);
+        product.innerHTML='<option value="">請選擇確切藥品</option>'+medOptions();
+        product.value=medSelection;
+        renderMedRecommend();
+    }
+    function changeMedicineFilter(level,value){
+        const current=level==='main'?medMainFilter:medSubFilter,el=document.getElementById(level==='main'?'med-main-cat':'med-sub-cat');
+        if(!guardUnsavedEdit()){el.value=current===null?'':JSON.stringify(current);return;}
+        let next=null;
+        try{if(value!=='')next=JSON.parse(value);}catch(_){el.value=current===null?'':JSON.stringify(current);return;}
+        if(next!==null&&!medClassOptions(level==='main'?medicines:medMainRows(),level).includes(next)){el.value=current===null?'':JSON.stringify(current);return;}
+        if(level==='main'){medMainFilter=next;medSubFilter=null;}
+        else medSubFilter=next;
+        medSelection='';renderMedicineFilters();
+    }
     function medFormKey(scope,id,k){return 'med-'+scope+'-'+id+'-'+k;}
     function medFormHtml(m,scope){
         const n=m||{name:'',spec:'',category:'',subCat:'',status:'未開封',totalQty:'',unit:'',receivedAt:taipeiToday(),expiry:'',openedAt:'',openedExpiry:'',note:''};
@@ -1638,14 +1747,25 @@ function vvRecommendation(owner,rows,plans,usable,sort){
     }
     function renderMedRecommend(){
         const list=document.getElementById('med-recommend-list');if(!list)return;
-        const matches=medCandidates(medSelection),all=medicines.filter(m=>medKey(m)===medSelection).sort(medSort);
-        list.innerHTML=!medSelection?'<div class="vv-note">請先選擇相同品名及規格的藥品。</div>':
-            (matches.length?matches.slice(0,3).map((m,n)=>medCard(m,'med-rec',n)).join(''):'<div class="vv-note">未找到符合效期及數量條件的庫存。</div>')+
-            '<details class="vv-disclosure"><summary>查看相同品項完整庫存（'+all.length+' 筆）</summary>'+all.map(m=>medCard(m,'med-same')).join('')+'</details>';
+        const rows=medFilterRows();
+        if(!medSelection){
+            if(!rows.length){list.innerHTML='<div class="vv-note">此分類沒有藥品庫存。</div>';return;}
+            if(medMainFilter===null&&medSubFilter===null){list.innerHTML='<div class="vv-note">可依分類篩選，或直接指定確切品名及規格。</div>';return;}
+            list.innerHTML=medGroups(rows).map(([key,m])=>{
+                const same=rows.filter(x=>medKey(x)===key);
+                return '<div class="vv-queue-row"><div><strong class="vv-med-group-name">'+esc(m.name)+'</strong>'+inventoryMeta([m.spec+' · '+m.unit,same.length+' 筆庫存'])+'</div>'+smallButton('查看庫存','selectMedicine',key,false,'vv-quiet-action')+'</div>';
+            }).join('');
+            return;
+        }
+        const matches=medCandidates(medSelection,rows),all=rows.filter(m=>medKey(m)===medSelection).sort(medSort);
+        list.innerHTML=(matches.length?matches.slice(0,3).map((m,n)=>medCard(m,'med-rec',n)).join(''):'<div class="vv-note">未找到符合效期及數量條件的庫存。</div>')+
+            '<details class="vv-disclosure"><summary>查看篩選內相同品項完整庫存（'+all.length+' 筆）</summary>'+all.map(m=>medCard(m,'med-same')).join('')+'</details>';
     }
     function selectMedicine(value){
-        if(!guardUnsavedEdit()){document.getElementById('med-select').value=medSelection;return;}
-        medSelection=value;renderMedRecommend();
+        const select=document.getElementById('med-select');
+        if(!guardUnsavedEdit()){select.value=medSelection;return;}
+        medSelection=medGroups(medFilterRows()).some(([k])=>k===value)?value:'';
+        select.value=medSelection;renderMedRecommend();
     }
     function medSearchResults(){
         const list=document.getElementById('med-search-list');if(!list)return;
@@ -1664,11 +1784,14 @@ function vvRecommendation(owner,rows,plans,usable,sort){
     }
     function renderMedicineViews(){
         if(!state){for(const tab of ['home','search','stock'])document.getElementById('med-'+tab).innerHTML='<div class="card vv-note">請先完成雲端同步以載入家用藥品。</div>';return;}
-        if(!medGroups().some(([k])=>k===medSelection))medSelection='';
-        document.getElementById('med-home').innerHTML=medWarnings()+'<div class="card"><div class="section-title"><span class="section-title-text">快速取用（效期優先、同效期先入庫）</span></div><label for="med-select">指定確切品名及規格</label><select id="med-select" onchange="selectMedicine(this.value)"><option value="">請選擇藥品</option>'+medOptions()+'</select><div id="med-recommend-list"></div></div>';
+        syncMedicineFilters();
+        document.getElementById('med-home').innerHTML=medWarnings()+'<div class="card"><div class="section-title"><span class="section-title-text">快速取用（效期優先、同效期先入庫）</span></div>'+
+            '<div class="vv-med-filters"><div><label for="med-main-cat">主分類</label><select id="med-main-cat" onchange="changeMedicineFilter(\'main\',this.value)">'+medClassSelectOptions(medicines,'main',medMainFilter)+'</select></div>'+
+            '<div><label for="med-sub-cat">子分類</label><select id="med-sub-cat" onchange="changeMedicineFilter(\'sub\',this.value)">'+medClassSelectOptions(medMainRows(),'sub',medSubFilter)+'</select></div></div>'+
+            '<label for="med-select">指定確切品名及規格</label><select id="med-select" onchange="selectMedicine(this.value)"><option value="">請選擇確切藥品</option>'+medOptions()+'</select><div id="med-recommend-list"></div></div>';
         document.getElementById('med-search').innerHTML='<div class="card"><div class="section-title"><span class="section-title-text">藥品搜尋</span>'+contextButton('新增藥品','toggleMedForm','new','med-search')+'</div>'+'<label for="med-query">搜尋代號、名稱、規格、主分類、子分類</label><input id="med-query" value="'+esc(medQuery)+'" oninput="medSearchChanged(this.value)"><div id="med-search-list"></div></div>';
         document.getElementById('med-stock').innerHTML='<div class="card"><div class="section-title"><span class="section-title-text">已開封清單</span>'+contextButton('新增藥品','toggleMedForm','new','med-list')+'</div>'+(medicines.some(m=>m.status==='已開封')?medGrouped(medicines.filter(m=>m.status==='已開封'),'med-list'):'<p class="vv-note">目前無已開封藥品。</p>')+'</div><div class="card"><div class="section-title"><span class="section-title-text">未開封庫存</span></div>'+medGrouped(medicines.filter(m=>m.status!=='已開封'),'med-list-stock')+'</div>';
-        renderMedRecommend();medSearchResults();
+        renderMedicineFilters();medSearchResults();
     }
     function toggleMedForm(id,scope){
         const m=id==='new'?null:medById(id);
@@ -1821,7 +1944,7 @@ function vvRecommendation(owner,rows,plans,usable,sort){
             }
             status(Object.keys(state.issues||{}).length?'部分櫃別唯讀':'雲端已同步',cabinetIssueMessage());return true;
         }catch(err){status('批次待續・本機已存',err.message);return false;}
-        finally{batchRunning=false;}
+        finally{batchRunning=false;updateKeyControls();}
     }
 
     window.onload = initCloudSync;
