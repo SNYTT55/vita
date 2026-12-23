@@ -239,7 +239,7 @@
     <!-- 頂部標題與同步狀態 -->
     <div class="container" style="padding-bottom: 0px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent); margin: 0;">VitaVault <small style="font-size:10px;color:var(--mj-text-sub);">1.3.2</small></h1>
+            <h1 style="font-size: 16px; font-weight: 700; color: var(--mj-accent); margin: 0;">VitaVault <small style="font-size:10px;color:var(--mj-text-sub);">1.4</small></h1>
             <button type="button" id="sync-status" class="sync-badge" style="border:0;cursor:pointer;" onclick="retrySync()">載入中...</button>
         </div>
     </div>
@@ -365,8 +365,9 @@
     
     // 1.3: authoritative cloud snapshot + one durable pending operation.
     // Never let the old cache become a write payload.
-    const PROTOCOL = 13;
-    const STATE_KEY = 'vitaVault_v13_state';
+    const PROTOCOL = 14;
+    const STATE_KEY = 'vitaVault_v14_state';
+    const V13_KEY='vitaVault_v13_state';
     const KEY_SESSION = 'vitaVault_v12_key:'+GAS_URL;
     let db = [], routines=[], medicines=[], state = null, persistedRaw = null;
     let cabinet='supplement';
@@ -406,8 +407,8 @@
         const ids=new Set();
         return rows.every(r=>{
             if (!r || typeof r!=='object' || Array.isArray(r) || !getItemId(r) ||
-                typeof r._rev!=='string' || !r._rev || typeof r.nearEmptyAt!=='string' || typeof r.preparedNextId!=='string' || ids.has(getItemId(r))) return false;
-            ids.add(getItemId(r));
+                typeof r._rev!=='string' || !r._rev || typeof r.nearEmptyAt!=='string' || typeof r.preparedNextId!=='string' || typeof r.preparedMode!=='string' || ids.has(getItemId(r).toUpperCase())) return false;
+            ids.add(getItemId(r).toUpperCase());
             return true;
         });
     }
@@ -430,17 +431,17 @@
             const old = JSON.parse(localStorage.getItem('vitaVault_db') || '[]');
             if (Array.isArray(old)) legacyData = old.filter(x=>x && typeof x==='object' && !Array.isArray(x));
             const previous=[];
-            for(const [k,protocol] of [[OLDER_KEY,11],[PREVIOUS_KEY,12]]){
+            for(const [k,protocol] of [[OLDER_KEY,11],[PREVIOUS_KEY,12],[V13_KEY,13]]){
                 const raw=localStorage.getItem(k);
                 if(!raw)continue;
                 const prev=JSON.parse(raw);
                 if(prev && prev.protocol===protocol && prev.source===GAS_URL && Array.isArray(prev.cloud)){
                     legacyData=prev.cloud.filter(x=>x && typeof x==='object' && !Array.isArray(x));
-                    if(prev.pending&&!(protocol===11&&localStorage.getItem('vitaVault_v12_ack_v11')===JSON.stringify({source:prev.source,pending:prev.pending})))previous.push({protocol,pending:prev.pending,base:prev.cloud});
+                    if((prev.pending||prev.planQueue?.length)&&!(protocol===11&&localStorage.getItem('vitaVault_v12_ack_v11')===JSON.stringify({source:prev.source,pending:prev.pending})))previous.push({protocol,pending:prev.pending,base:prev.cloud,...(protocol===13?{planQueue:prev.planQueue||[],plans:prev.plans||[],medicines:prev.medicines||[]}: {})});
                 }
             }
             if(previous.length){
-                const signature=JSON.stringify(previous.map(x=>({protocol:x.protocol,pending:x.pending})));
+                const signature=JSON.stringify(previous.map(x=>({protocol:x.protocol,pending:x.pending,...(x.protocol===13?{planQueue:x.planQueue}: {})})));
                 if(localStorage.getItem(ACK_KEY)!==signature){previousPending=previous;previousSignature=signature;}
             }
             persistedRaw=localStorage.getItem(STATE_KEY);
@@ -615,7 +616,7 @@
             activate(); // Fallback checks localStorage changes; use one tab at a time.
         }
         window.addEventListener('storage',e=>{
-            if ((e.key===STATE_KEY && e.newValue!==persistedRaw) || e.key===PREVIOUS_KEY || e.key===OLDER_KEY) {
+            if ((e.key===STATE_KEY && e.newValue!==persistedRaw) || e.key===PREVIOUS_KEY || e.key===OLDER_KEY || e.key===V13_KEY) {
                 tabBlocked=true;
                 status('另一分頁已更新','為保護待同步資料，請重新整理');
             }
@@ -704,9 +705,9 @@
     function renderRestockAlerts() {
         const container=document.getElementById('search-restock-list');
         if(!state){container.innerHTML='<p class="vv-note">請先完成雲端同步，再計算半年需求。</p>';return;}
-        const planRows=routines.filter(p=>p.enabled==='1').map(planDemand);
+        const planRows=effectiveRoutines().filter(p=>p.enabled==='1').map(planDemand);
         const legacy=Object.create(null);
-        db.filter(i=>!isDone(i)&&!routineFor(i)).forEach(i=>{
+        db.filter(i=>!isDone(i)&&!categoryPlans(getMainCat(i),getSubCat(i)).length).forEach(i=>{
             const k=JSON.stringify([getMainCat(i),getSubCat(i)]),label=[getMainCat(i),getSubCat(i)].filter(Boolean).join(' / ')||'未分類';
             if(!legacy[k])legacy[k]={name:label,qty:0,needs:new Set(),sample:i.name};
             const g=legacy[k];
@@ -723,7 +724,8 @@
         container.innerHTML=(deficits.length?deficits.map(demandHtml).join(''):'<p class="vv-note">目前無已確認的半年補貨缺口。</p>')+
             disclosure('供應足夠',ok)+disclosure('計畫預需量未設定',unknown)+
             (uncertain.length?'<details class="vv-disclosure"><summary>未納入計畫／預需量待核對（'+uncertain.length+' 類）</summary>'+uncertain.map(g=>'<div class="vv-demand-row"><div class="vv-demand-name">'+esc(g.name)+'</div><div class="vv-demand-details">有效未開封庫存：'+esc(nfmt(g.qty))+'｜原預需量'+(g.needs.size?'不一致':'未設定')+'</div></div>').join('')+'</details>':'')+
-            (bulkCatalog().some(g=>g.entries.some(e=>!e.plan))?inventoryFooter('<button class="btn-outline vv-action" type="button" onclick="openBulkPlanner()">快速設定補充計畫</button>'):'');
+            (unresolvedPlanGroups().length?'<div class="vv-note">有 '+unresolvedPlanGroups().length+' 個舊計畫分類待整合，暫不計算以避免重複。請至 LIST 編輯。</div>':'')+
+            (bulkCatalog().some(g=>!g.plans.length&&g.mainCat&&g.subCat)?inventoryFooter('<button class="btn-outline vv-action" type="button" onclick="openBulkPlanner()">快速設定補充計畫</button>'):'');
     }
 
     // Expiry is derived from the existing expiry column, using Taipei calendar days.
@@ -754,15 +756,7 @@
         return q!=='' && Number.isFinite(Number(q)) && Number(q)>0;
     }
     function sameProductGroup(a,b) {
-        const planA=routineFor(a),planB=routineFor(b);
-        if(planA||planB)return !!planA&&!!planB&&planA.id===planB.id;
-        return (!!a.name && a.name===b.name) || (!!getMainCat(a) && !!getSubCat(a) &&
-            getMainCat(a)===getMainCat(b) && getSubCat(a)===getSubCat(b));
-    }
-    function originalCloseGroup(a,b) {
-        const planA=routineFor(a),planB=routineFor(b);
-        if(planA||planB)return !!planA&&!!planB&&planA.id===planB.id;
-        return (!!a.name && a.name===b.name) || (!!getSubCat(a) && getSubCat(a)===getSubCat(b));
+        return !!getMainCat(a)&&!!getSubCat(a)&&getMainCat(a)===getMainCat(b)&&getSubCat(a)===getSubCat(b);
     }
     function preparedOwners(id,rows=db) {
         return rows.filter(i=>i.status==='服用中' && String(i.preparedNextId||'').toUpperCase()===String(id).toUpperCase());
@@ -782,10 +776,12 @@
         const da=daysUntil(a), dbb=daysUntil(b);
         return (da===null?Infinity:da)-(dbb===null?Infinity:dbb) || getItemId(a).localeCompare(getItemId(b),'zh-TW',{numeric:true});
     }
+    function manualCandidatesFor(owner) {
+        return db.filter(i=>getItemId(i)!==getItemId(owner)&&!candidateIssue(i,getItemId(owner)))
+            .sort((a,b)=>Number(!sameProductGroup(owner,a))-Number(!sameProductGroup(owner,b))||sortExpiry(a,b));
+    }
     function candidatesFor(owner) {
-        return db.filter(i=>getItemId(i)!==getItemId(owner) && sameProductGroup(owner,i) &&
-            !candidateIssue(i,getItemId(owner))).sort((a,b)=>
-                Number(a.name!==owner.name)-Number(b.name!==owner.name) || sortExpiry(a,b));
+        return manualCandidatesFor(owner).filter(i=>sameProductGroup(owner,i));
     }
     function confirmExpiry(item) {
         return daysUntil(item)!==null || confirm('此品項未記錄有效的到期日。請先確認實物效期晚於今日，再繼續操作。確定已核對？');
@@ -797,7 +793,7 @@
         if(!item || item.status!=='服用中'){alert('只能標記服用中品項');return;}
         if(item.nearEmptyAt || item.preparedNextId) {
             if(item.preparedNextId && !confirm('取消快用完會同時取消已備妥的 '+item.preparedNextId+'，確定？'))return;
-            await saveAndSync([patchItem(item,changedFields(item,{nearEmptyAt:'',preparedNextId:''}))]);
+            await saveAndSync([patchItem(item,changedFields(item,{nearEmptyAt:'',preparedNextId:'',preparedMode:''}))]);
         } else {
             await saveAndSync([patchItem(item,{nearEmptyAt:taipeiToday()})]);
         }
@@ -814,25 +810,26 @@
         if(!item || item.status!=='服用中'){alert('此品項已非服用中，請重新同步。');return;}
         if(!confirm('確定將 '+id+' '+item.name+' 結案並移至歷史封存？不會開下一瓶。'+(item.preparedNextId?'\n原已備妥的 '+item.preparedNextId+' 將解除。':'')))return;
         const fields={status:'已完成',endDate:taipeiToday()};
-        if(item.preparedNextId)fields.preparedNextId='';
+        if(item.preparedNextId||item.preparedMode){fields.preparedNextId='';fields.preparedMode='';}
         await saveAndSync([patchItem(item,fields)]);
     }
-    async function prepareNext(id,scope='home') {
+    async function prepareRecommended(id,scope='home') {return prepareNext(id,scope,'recommended');}
+    async function prepareNext(id,scope='home',mode='manual') {
         if(!guardUnsavedEdit() || !ensureEditable())return;
         const owner=byId(id);
         if(!owner || owner.status!=='服用中' || !validDateISO(owner.nearEmptyAt)) {
             alert('請先標記快用完。');return;
         }
-        const targetId=document.getElementById(scopedChoiceId(scope,id))?.value;
-        const candidate=byId(targetId);
-        if(!candidate || targetId===owner.preparedNextId || !candidatesFor(owner).some(x=>getItemId(x)===targetId)){
-            alert('沒有新的可備妥庫存，請重新選擇。原備妥保持不變。');return;
+        const candidate=mode==='recommended'?candidatesFor(owner)[0]:byId(document.getElementById(scopedChoiceId(scope,id))?.value);
+        const targetId=candidate?getItemId(candidate):'';
+        if(!candidate || !manualCandidatesFor(owner).some(x=>getItemId(x)===targetId) || !['manual','recommended'].includes(mode)){
+            alert('沒有可備妥庫存，請重新選擇。原備妥保持不變。');return;
         }
+        if(targetId===owner.preparedNextId&&owner.preparedMode===mode){alert('此品項已使用相同方式備妥。');return;}
         if(!confirmExpiry(candidate))return;
-        if(candidate.name!==owner.name && !confirm('這是同分類、不同品名的庫存：'+targetId+' '+candidate.name+'。確定要備妥？'))return;
-        if(owner.preparedNextId && !confirm('將已備妥的 '+owner.preparedNextId+' 更換為 '+targetId+' '+candidate.name+'？成功後原庫存會解除備妥。'))return;
-        // One field patch, under server revision checks; never cancel the old bottle first.
-        await saveAndSync([patchItem(owner,{preparedNextId:targetId})],{
+        if(!sameProductGroup(owner,candidate)&&!confirm('此品項屬於其他分類：'+getSubCat(candidate)+' / '+candidate.name+'。僅建立庫存接續紀錄，不變更計畫。確定手動備妥？'))return;
+        if(owner.preparedNextId&&owner.preparedNextId!==targetId&&!confirm('將已備妥的 '+owner.preparedNextId+' 更換為 '+targetId+' '+candidate.name+'？成功後原庫存會解除備妥。'))return;
+        await saveAndSync([patchItem(owner,{preparedNextId:targetId,preparedMode:mode})],{
             prepare:{ownerId:id,targetId,targetRev:candidate._rev,expiryChecked:daysUntil(candidate)===null}
         });
     }
@@ -841,7 +838,7 @@
         const owner=byId(id);
         if(!owner || owner.status!=='服用中' || !owner.preparedNextId)return;
         if(!confirm('取消已備妥 '+owner.preparedNextId+'？仍保留快用完標記。'))return;
-        await saveAndSync([patchItem(owner,{preparedNextId:''})]);
+        await saveAndSync([patchItem(owner,{preparedNextId:'',preparedMode:''})]);
     }
     async function openPrepared(id) {
         if(!guardUnsavedEdit() || !ensureEditable())return;
@@ -849,7 +846,7 @@
         if(!owner || owner.status!=='服用中' || !owner.preparedNextId)return;
         const info=preparedInfo(owner),t=info.target;
         if(!info.ready){
-            alert('備妥品項已異常，請取消備妥並重新選擇。');return;
+            alert('備妥品項異常：'+info.issue+'。請重新選擇或手動確認。');return;
         }
         await smartOpen(getItemId(t),id);
     }
@@ -872,9 +869,10 @@
     }
     function quietButton(label,fn,id,scope){return contextButton(label,fn,id,scope,false,'vv-quiet-action');}
     function preparedInfo(owner){
-        const id=getItemId(owner),targetId=String(owner.preparedNextId||''),target=targetId?byId(targetId):null;
-        const issue=targetId?(candidateIssue(target,id)||(!target||!sameProductGroup(owner,target)?'品項分類或品名已改變':'')):'';
-        return {targetId,target,issue,ready:!!targetId&&!issue};
+        const id=getItemId(owner),targetId=String(owner.preparedNextId||''),target=targetId?byId(targetId):null,mode=owner.preparedMode||'';
+        const issue=targetId?(candidateIssue(target,id)||(mode!=='manual'&&!sameProductGroup(owner,target)?'備妥分類已變更，請手動確認':'')):'';
+        const label=issue?'備妥異常':mode==='recommended'?'依推薦備妥':mode==='manual'?'手動備妥':'已備妥';
+        return {targetId,target,issue,mode,label,ready:!!targetId&&!issue};
     }
     function continuationState(i){
         const p=preparedInfo(i);
@@ -889,8 +887,8 @@
         const prepared=preparedInfo(i),held=stock?preparedOwners(id):[],issue=stock?candidateIssue(i):'',days=daysUntil(i);
         let label=marked?'快用完':held.length?'已備妥':i.status||'未設定';
         let cls=marked?'vv-soon':held.length?'vv-ready-pill':stock?'s-庫存':active?'s-服用中':'vv-neutral';
-        if(prepared.issue){label='備妥待核對';cls='vv-danger';}
-        const tone=days!==null&&days<=0||prepared.issue?'vv-card-danger':prepared.ready?'vv-ready':marked?'vv-pending':'';
+        if(prepared.targetId){label=prepared.label;cls=prepared.issue?'vv-danger':daysUntil(prepared.target)===null?'vv-soon':'vv-ready-pill';}
+        const tone=days!==null&&days<=0||prepared.issue?'vv-card-danger':prepared.ready&&(daysUntil(prepared.target)!==null)?'vv-ready':marked?'vv-pending':'';
         const badges=(rank>=0?statusPill('TOP '+(rank+1),'vv-neutral'):'')+statusPill(label,cls)+expiryBadge(i);
         return {id,active,stock,marked,prepared,held,issue,tone,badges};
     }
@@ -913,7 +911,7 @@
         let body='';
         if(m.marked){
             const next=continuationState(i),target=next.target;
-            body='<div class="vv-card-next"><div class="vv-card-meta">'+(p.targetId?'已備妥接續':'推薦接續（未備妥）')+'</div>'+
+            body='<div class="vv-card-next"><div class="vv-card-meta">'+(p.targetId?p.label:'推薦接續（未備妥）')+'</div>'+
                 (p.targetId&&!target?'<span class="vv-plan-ref">'+esc(p.targetId)+'</span>':target?shortReference(target,i.name):'<span class="vv-note">無可接續庫存</span>')+
                 (next.issue?'<div class="vv-error">'+esc(next.issue)+'</div>':'')+'</div>';
         }
@@ -924,22 +922,20 @@
     }
     function scopedChoiceId(scope,id) {return 'vv-choice-'+scope+'-'+id;}
     function choicePanel(owner,scope,replace=false) {
-        const id=getItemId(owner);
-        const alternatives=candidatesFor(owner).filter(c=>!replace || getItemId(c)!==owner.preparedNextId);
-        if(!alternatives.length) return '<div class="vv-note">'+(replace?'目前沒有其他可更換庫存；原備妥仍保留。':'無可接續庫存')+'</div>';
-        const top=alternatives[0];
-        const cid=scopedChoiceId(scope,id), did='vv-choice-detail-'+scope+'-'+id;
-        const options=alternatives.map(c=>'<option value="'+esc(getItemId(c))+'">'+esc(getItemId(c)+' · '+c.name+' · '+(formatDateStr(c.expiry)||'效期未記錄'))+'</option>').join('');
-        return '<label class="vv-choice-label" for="'+esc(cid)+'">'+(replace?'選擇其他庫存':'建議接續品項')+'</label>'+
-            '<select class="vv-compact-select" id="'+esc(cid)+'" data-owner="'+esc(id)+'" data-scope="'+esc(scope)+'" onchange="updateCandidateDetail(this.dataset.owner,this.dataset.scope)">'+options+'</select>'+
-            '<div class="vv-meta vv-choice-meta" id="'+esc(did)+'">'+qtyExpiryText(top)+' '+expiryBadge(top)+'</div>';
+        const id=getItemId(owner),top=candidatesFor(owner)[0],options=manualCandidatesFor(owner);
+        const cid=scopedChoiceId(scope,id),did='vv-choice-detail-'+scope+'-'+id;
+        const same=options.filter(c=>sameProductGroup(owner,c)),other=options.filter(c=>!sameProductGroup(owner,c));
+        const opts=xs=>xs.map(c=>'<option value="'+esc(getItemId(c))+'" '+(getItemId(c)===owner.preparedNextId?'selected':'')+'>'+esc(getItemId(c)+' · '+c.name+' · '+(formatDateStr(c.expiry)||'效期未記錄')+(sameProductGroup(owner,c)?'':' · '+getSubCat(c)))+'</option>').join('');
+        const group=(label,xs)=>xs.length?'<optgroup label="'+label+'">'+opts(xs)+'</optgroup>':'';
+        const initial=options.find(c=>getItemId(c)===owner.preparedNextId)||options[0];
+        return '<div class="vv-card-meta">推薦接續</div>'+
+            (top?shortReference(top)+inventoryMeta([qtyExpiryLabel(top)])+(owner.preparedNextId===getItemId(top)&&owner.preparedMode==='recommended'?'':inventoryFooter(contextButton('依推薦備妥','prepareRecommended',id,scope,true))):'<div class="vv-note">無可接續庫存</div>')+
+            (options.length?'<label class="vv-choice-label" for="'+esc(cid)+'">手動設定</label>'+
+            '<select class="vv-compact-select" id="'+esc(cid)+'" data-owner="'+esc(id)+'" data-scope="'+esc(scope)+'" onchange="updateCandidateDetail(this.dataset.owner,this.dataset.scope)">'+group('同子分類',same)+group('其他分類',other)+'</select>'+
+            '<div class="vv-meta vv-choice-meta" id="'+esc(did)+'">'+qtyExpiryText(initial)+' '+expiryBadge(initial)+'</div>'+inventoryFooter(contextButton('手動備妥','prepareNext',id,scope)):'<div class="vv-note">目前沒有可備妥的庫存</div>');
     }
     function changePreparedPanel(owner,scope) {
-        const id=getItemId(owner);
-        const options=candidatesFor(owner).filter(c=>getItemId(c)!==owner.preparedNextId);
-        return '<div id="'+esc('vv-change-'+scope+'-'+id)+'" class="vv-change-panel" hidden>'+
-            choicePanel(owner,scope,true)+
-            (options.length?'<div class="vv-actions">'+contextButton('確認更換','prepareNext',id,scope,true)+'</div>':'')+'</div>';
+        return '<div id="'+esc('vv-change-'+scope+'-'+getItemId(owner))+'" class="vv-change-panel" hidden>'+choicePanel(owner,scope,true)+'</div>';
     }
     function togglePreparedPanel(id,scope='home') {
         if(!ensureEditable())return;
@@ -951,7 +947,7 @@
         if(!prepared)return '';
         const {target,issue}=info;
         return '<div class="vv-card-next">'+
-            inventoryHeader({id:prepared,name:target?.name||'找不到品項',badges:statusPill('已備妥','vv-ready-pill')+(target?expiryBadge(target):'')})+
+            inventoryHeader({id:prepared,name:target?.name||'找不到品項',badges:statusPill(info.label,issue?'vv-danger':'vv-ready-pill')+(target?expiryBadge(target):'')})+
             (target?inventoryMeta([qtyExpiryLabel(target)]):'')+
             (issue?'<div class="vv-error">備妥異常：'+esc(issue)+'</div>':'')+
             '</div><div class="vv-actions vv-main-actions vv-prepare-actions">'+
@@ -962,8 +958,8 @@
     function pendingCard(owner){
         const m=supplementCardState(owner),p=m.prepared;
         const continuation=continuationState(owner),next=continuation.targetId;
-        const label=p.issue?'備妥待核對':continuation.unknown?'效期待確認':p.ready?'已備妥':next?'待備妥':'無可接續庫存';
-        return '<div class="vv-queue-row"><div><div class="vv-queue-label">'+esc(owner.name)+'</div><div class="vv-queue-meta"><span>'+esc(m.id+(next?' → '+next:''))+'</span>'+statusPill(label,p.issue?'vv-danger':p.ready?'vv-ready-pill':'vv-soon')+'</div></div>'+
+        const label=p.issue?'備妥異常':continuation.unknown?'效期待確認':p.ready?p.label:next?'待備妥':'無可接續庫存';
+        return '<div class="vv-queue-row"><div><div class="vv-queue-label">'+esc(owner.name)+'</div><div class="vv-queue-meta"><span>'+esc(m.id+(next?' → '+next:''))+'</span>'+statusPill(label,p.issue?'vv-danger':continuation.unknown?'vv-soon':p.ready?'vv-ready-pill':'vv-soon')+'</div></div>'+
             contextButton('處理','openWorkflowEditor',m.id,'home',false,'vv-quiet-action')+'</div>';
     }
 
@@ -1016,13 +1012,12 @@
         const issue=candidateIssue(target,preparedFor);
         if(issue){alert(issue);return;}
         if(!confirmExpiry(target))return;
-        const closing=db.filter(item=>getItemId(item)!==code && item.status==='服用中' &&
-            (originalCloseGroup(item,target) || getItemId(item)===preparedFor));
-        if(preparedFor && !closing.some(i=>getItemId(i)===preparedFor)){alert('備妥關聯已變更');return;}
-        if(closing.length && !confirm('開瓶將同時結案下列品項：\n'+closing.map(i=>getItemId(i)+' '+i.name+(i.preparedNextId && i.preparedNextId!==code?'（原備妥 '+i.preparedNextId+' 將解除）':'')).join('\n')+'\n確定繼續？'))return;
+        const closing=preparedFor?db.filter(item=>getItemId(item)===preparedFor&&item.status==='服用中'&&item.preparedNextId===code):[];
+        if(preparedFor && closing.length!==1){alert('備妥關聯已變更');return;}
+        if(closing.length && !confirm('正式開瓶只會結案 '+getItemId(closing[0])+' '+closing[0].name+'，其他服用品項保持不變。確定繼續？'))return;
         const day=taipeiToday();
-        const changes=closing.map(item=>patchItem(item,{status:'已完成',endDate:day,...(item.preparedNextId && item.preparedNextId!==code?{preparedNextId:''}:{})}));
-        changes.push(patchItem(target,changedFields(target,{status:'服用中',startDate:day,endDate:'',nearEmptyAt:'',preparedNextId:''})));
+        const changes=closing.map(item=>patchItem(item,{status:'已完成',endDate:day}));
+        changes.push(patchItem(target,changedFields(target,{status:'服用中',startDate:day,endDate:'',nearEmptyAt:'',preparedNextId:'',preparedMode:''})));
         const open={targetId:code,activeIds:closing.map(getItemId),expiryChecked:daysUntil(target)===null};
         if(preparedFor)open.preparedFor=preparedFor;
         if(await saveAndSync(changes,{open}))switchTab('stock');
@@ -1111,7 +1106,7 @@
         if((expiry&&!validDateISO(expiry))||(start&&!validDateISO(start))){alert('日期格式不正確');return;}
         if(start && start>taipeiToday() && (input('start').dataset.touched==='1'||start!==formatDateStr(item.startDate))){alert('開始服用日期不可晚於今天');return;}
         const desired={status:nextStatus};
-        if(nameRaw!==String(item.name??'')){if(routineFor(item)?.matchName&&name!==routineFor(item).matchName&&!confirm('此品項目前用指定品名匹配補充計畫。修改品名後可能離開原計畫；計畫本身仍保留。確定修改？'))return;desired.name=name;}
+        if(nameRaw!==String(item.name??''))desired.name=name;
         if(qtyChanged)desired.totalQty=qty;
         if(needChanged)desired.needHalfYear=need;
         if(input('expiry').dataset.touched==='1'||(expiry!==''&&expiry!==formatDateStr(item.expiry)))desired.expiry=expiry;
@@ -1121,7 +1116,7 @@
         if(nextStatus==='已完成' && !isDone(item)){
             if(!confirm('確定將 '+code+' '+item.name+' 結案並移至歷史封存？'+(item.preparedNextId?'\n原已備妥的 '+item.preparedNextId+' 將解除，不會開瓶。':'')))return;
             if(!item.endDate)desired.endDate=taipeiToday();
-            if(item.preparedNextId)desired.preparedNextId='';
+            if(item.preparedNextId||item.preparedMode){desired.preparedNextId='';desired.preparedMode='';}
         }
         if(nextStatus==='服用中' && item.status!=='服用中'){
             if(preparedOwners(code).length){alert('此瓶已備妥，請透過備妥管理的正式開瓶操作。');return;}
@@ -1130,11 +1125,11 @@
             if(!confirmExpiry(next))return;
             if(daysUntil(next)===null)meta.expiryCheckedIds=[code];
             desired.startDate=editedStart&&start?start:taipeiToday();
-            desired.endDate='';desired.nearEmptyAt='';desired.preparedNextId='';
+            desired.endDate='';desired.nearEmptyAt='';desired.preparedNextId='';desired.preparedMode='';
         }
         if(nextStatus==='庫存' && (item.nearEmptyAt||item.preparedNextId)){
             if(!confirm('改為庫存會清除快用完及備妥標記，確定？'))return;
-            desired.nearEmptyAt='';desired.preparedNextId='';
+            desired.nearEmptyAt='';desired.preparedNextId='';desired.preparedMode='';
         }
         await saveAndSync([patchItem(item,changedFields(item,desired))],meta);
     }
@@ -1214,7 +1209,7 @@
                 getMainCat(i).toLowerCase().includes(keyword) ||
                 String(i.status || '').toLowerCase().includes(keyword) ||
                 (i.nearEmptyAt && '快用完'.includes(keyword)) ||
-                ((i.preparedNextId || preparedOwners(getItemId(i)).length) && '已備妥'.includes(keyword)) ||
+                ((i.preparedNextId || preparedOwners(getItemId(i)).length) && ('已備妥 依推薦備妥 手動備妥 備妥異常'.includes(keyword))) ||
                 (expiryLabel(i) && expiryLabel(i).includes(keyword)) ||
                 (daysUntil(i)!==null && daysUntil(i)>0 && daysUntil(i)<=90 && ('快過期 即將到期'.includes(keyword)));
         });
@@ -1254,17 +1249,40 @@
         refreshView();status('本機已儲存・待同步','新資料需雲端確認，待同步操作不會遺失。');
         await syncNow(false);return true;
     }
+    function categoryKey(main,sub){return JSON.stringify([String(main||'').trim(),String(sub||'').trim()]);}
+    function itemCategoryKey(i){return categoryKey(getMainCat(i),getSubCat(i));}
+    function planKey(p){return categoryKey(p.mainCat,p.subCat);}
     function planMatches(p,item){
-        return getMainCat(item)===p.mainCat && getSubCat(item)===p.subCat && (!p.matchName||String(item.name||'').trim()===p.matchName);
+        return !!p.mainCat&&!!p.subCat&&itemCategoryKey(item)===planKey(p);
     }
-    function routineFor(item){return routines.find(p=>planMatches(p,item))||null;}
+    function categoryPlans(main,sub){return routines.filter(p=>planKey(p)===categoryKey(main,sub));}
+    function effectivePlan(plans){
+        const groups=plans.filter(p=>!p.matchName);
+        if(groups.length===1)return groups[0];
+        return groups.length===0&&plans.length===1?plans[0]:null;
+    }
+    function routineFor(item){
+        return getMainCat(item)&&getSubCat(item)?effectivePlan(categoryPlans(getMainCat(item),getSubCat(item))):null;
+    }
+    function effectiveRoutines(){
+        const groups=new Map();
+        for(const p of routines){if(!p.mainCat||!p.subCat)continue;const key=planKey(p);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
+        return [...groups.values()].map(effectivePlan).filter(Boolean).sort((a,b)=>a.subCat.localeCompare(b.subCat,'zh-TW')||a.mainCat.localeCompare(b.mainCat,'zh-TW'));
+    }
+    function unresolvedPlanGroups(){
+        const groups=new Map();
+        for(const p of routines){const key=planKey(p);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
+        return [...groups.values()].filter(ps=>!ps[0].mainCat||!ps[0].subCat||!effectivePlan(ps));
+    }
+    function planTitle(p){return p.subCat||'未分類';}
+    function planSubtitle(p){return effectiveRoutines().some(q=>q.id!==p.id&&q.subCat===p.subCat&&q.mainCat!==p.mainCat)?p.mainCat:'';}
     function confirmedStock(i){const d=daysUntil(i);return i.status==='庫存'&&qtyAvailable(i)&&d!==null&&d>0;}
     function planDaily(p){return p.kind==='regular'?Number(p.am||0)+Number(p.pm||0):0;}
     function planDemand(p){
         const items=db.filter(i=>planMatches(p,i)&&!isDone(i));
         const qty=items.filter(confirmedStock).reduce((n,i)=>n+Number(getTotalQty(i)),0);
         const daily=planDaily(p);
-        return {id:p.id,name:p.name,unit:p.unit,qty,daily,need:p.enabled!=='1'?0:p.kind==='regular'?Math.round(daily*180*1e6)/1e6:p.manualNeed===''?null:Number(p.manualNeed),items};
+        return {id:p.id,name:planTitle(p)+(planSubtitle(p)?' · '+planSubtitle(p):''),unit:p.unit,qty,daily,need:p.enabled!=='1'?0:p.kind==='regular'?Math.round(daily*180*1e6)/1e6:p.manualNeed===''?null:Number(p.manualNeed),items};
     }
     function nfmt(n){return Number.isFinite(n)?String(Math.round(n*1e6)/1e6):'—';}
     function demandHtml(d){
@@ -1277,81 +1295,81 @@
     }
     function planSupply(p){
         const items=db.filter(i=>planMatches(p,i)&&!isDone(i));
-        const active=items.filter(i=>i.status==='服用中');
+        const active=items.filter(i=>i.status==='服用中').sort((a,b)=>getItemId(a).localeCompare(getItemId(b),'zh-TW',{numeric:true}));
         const usableActive=active.filter(i=>daysUntil(i)!==null&&daysUntil(i)>0&&qtyAvailable(i));
         const stock=items.filter(confirmedStock).sort(sortExpiry);
-        const ready=active.map(i=>{
-            const prep=preparedInfo(i);
-            return prep.ready&&planMatches(p,prep.target)&&confirmedStock(prep.target)?prep.target:null;
-        }).filter(Boolean);
+        const flows=active.map(i=>({owner:i,...continuationState(i)}));
+        const ready=flows.filter(f=>f.prepared.ready&&confirmedStock(f.target)).map(f=>f.target);
         const available=stock.filter(i=>!candidateIssue(i));
+        const invalid=flows.filter(f=>f.prepared.issue),unknown=flows.filter(f=>f.prepared.targetId&&!f.prepared.issue&&f.unknown);
         let status,cls;
         if(p.enabled!=='1'){status='暫停補充';cls='vv-neutral';}
-        else if(active.filter(i=>i.preparedNextId).length>ready.length){status='備妥待核對';cls='vv-danger';}
-        else if(ready.length){status='已備妥';cls='vv-ready-pill';}
-        else if(usableActive.some(i=>i.nearEmptyAt)){status=available.length?'快用完':usableActive.some(i=>continuationState(i).kind==='candidate')?'快用完・效期待核對':'快用完・無庫存';cls='vv-soon';}
+        else if(invalid.length){status='備妥異常';cls='vv-danger';}
+        else if(unknown.length){status='備妥效期待確認';cls='vv-soon';}
+        else if(active.length>usableActive.length){status='服用品項待核對';cls='vv-danger';}
+        else if(flows.some(f=>f.owner.nearEmptyAt&&!f.prepared.ready)){status=available.length?'快用完':flows.some(f=>f.kind==='candidate')?'快用完・效期待確認':'快用完・無庫存';cls='vv-soon';}
+        else if(ready.length){const labels=[...new Set(flows.filter(f=>f.prepared.ready).map(f=>f.prepared.label))];status=labels.length===1?labels[0]:'已備妥';cls='vv-ready-pill';}
         else if(usableActive.length){status='供應正常';cls='s-庫存';}
-        else if(active.length){status='服用品項待核對';cls='vv-danger';}
         else if(available.length){status=p.kind==='regular'?'待開瓶':'有庫存';cls=p.kind==='regular'?'vv-soon':'s-庫存';}
         else if(stock.length||items.length){status='無可用庫存／待核對';cls='vv-danger';}
         else {status='缺貨';cls='vv-danger';}
-        return {active,ready,available,stock,status,cls};
+        return {active,ready,available,stock,flows,status,cls};
     }
     function planCard(p,scope,slot=''){
-        const s=planSupply(p),id=p.id;
-        const continuations=s.active.map(continuationState);
-        const uniqueNext=[...new Map(continuations.filter(n=>n.targetId).map(n=>[n.targetId,n])).values()];
-        const top=s.active.length?uniqueNext:s.available.slice(0,1).map(target=>({target,targetId:getItemId(target),kind:'candidate',issue:''}));
-        const sc='routine-'+scope+'-'+id;
+        const s=planSupply(p),id=p.id,sc='routine-'+scope+'-'+id;
         const tone=s.cls==='vv-danger'?'vv-card-danger':s.cls==='vv-ready-pill'?'vv-ready':s.cls==='vv-soon'?'vv-pending':'';
-        const list=xs=>xs.map(n=>'<div>'+(n.target?shortReference(n.target,p.name):'<span class="vv-plan-ref">'+esc(n.targetId)+'</span>')+(n.issue?'<div class="vv-card-meta">'+esc(n.issue)+'</div>':'')+'</div>').join('');
-        const activeRefs=s.active.map(i=>'<div class="vv-card-header">'+shortReference(i,p.name)+(s.active.length>1?quietButton('處理','openWorkflowEditor',getItemId(i),sc):'')+'</div>').join('');
-        const active=s.active.length===1?s.active[0]:null;
-        const eligibleReady=active&&s.ready.some(i=>getItemId(i)===active.preparedNextId);
-        const controls=quietButton('編輯計畫','togglePlanForm',id,scope)+(active?quietButton('編輯品項','toggleEditBox',getItemId(active),sc):'')+
-            (eligibleReady?quietButton('處理接續','openWorkflowEditor',getItemId(active),sc):'')+
-            (active?(active.preparedNextId&&!eligibleReady?contextButton('處理接續','openWorkflowEditor',getItemId(active),sc,true):supplementPrimary(active,sc)):'')+
-            (!s.active.length&&p.enabled==='1'&&p.kind==='regular'&&s.available.length?smallButton('開瓶使用','smartOpen',getItemId(s.available[0]),true):'');
-        return '<div class="handdrawn-item vv-plan-compact '+tone+'"><div class="vv-plan-title"><div class="item-name">'+esc(p.name)+'</div>'+statusPill(s.status,s.cls)+'</div>'+
-            (slot?inventoryMeta(['本時段消耗：'+p[slot]+' '+p.unit]):'')+
-            '<div class="vv-plan-pair"><div><div class="vv-card-meta">目前服用</div>'+(activeRefs||'<span class="vv-note">無</span>')+'</div><div><div class="vv-card-meta">'+(top.length&&top.every(n=>n.kind==='prepared')?'已備妥':top.some(n=>n.kind==='prepared')?'接續':'推薦接續')+'</div>'+(top.length?list(top):'<span class="vv-note">無可接續庫存</span>')+'</div></div>'+
+        const reference=n=>n.target?shortReference(n.target):n.targetId?'<span class="vv-plan-ref">'+esc(n.targetId)+'</span>':'<span class="vv-note">無可接續庫存</span>';
+        const pair=(owner,n)=>'<div class="vv-plan-pair"><div><div class="vv-card-meta">目前服用</div>'+(owner?shortReference(owner)+expiryBadge(owner):'<span class="vv-note">無</span>')+'</div><div><div class="vv-card-meta">'+(n.kind==='prepared'?esc(n.prepared.label):'推薦接續（未備妥）')+'</div>'+reference(n)+(n.issue?'<div class="vv-error">'+esc(n.issue)+'</div>':'')+'</div></div>'+
+            (owner?inventoryFooter(quietButton('編輯品項','toggleEditBox',getItemId(owner),sc)+(n.prepared?.ready?quietButton('接續設定','openWorkflowEditor',getItemId(owner),sc):'')+supplementPrimary(owner,sc)):'');
+        const next=s.available[0];
+        const proposed=s.flows.filter(f=>f.kind==='candidate'&&f.targetId).map(f=>f.targetId),sharedRecommendation=new Set(proposed).size<proposed.length;
+        const rows=s.flows.length?s.flows.map(f=>pair(f.owner,f)).join(''):pair(null,{target:next,targetId:next?getItemId(next):'',kind:'candidate',issue:''});
+        const controls=quietButton('編輯計畫','togglePlanForm',id,scope)+(!s.active.length&&p.enabled==='1'&&next?smallButton('開瓶使用','smartOpen',getItemId(next),true):'');
+        return '<div class="handdrawn-item vv-plan-compact '+tone+'"><div class="vv-plan-title"><div class="item-name">'+esc(planTitle(p))+'</div>'+statusPill(s.status,s.cls)+'</div>'+
+            inventoryMeta([planSubtitle(p)])+
+            (slot?inventoryMeta(['本時段預估總消耗：'+p[slot]+' '+p.unit]):'')+
+            (s.active.length>1?inventoryMeta(['服用中 '+s.active.length+' 項']):'')+rows+
+            (sharedRecommendation?inventoryMeta(['未備妥的推薦可能相同；確認備妥後會自動排除已保留的庫存。']):'')+
             (p.note?inventoryMeta([p.note]):'')+inventoryFooter(controls)+'</div>';
     }
-
+    function legacyReviewHtml(ps,scope){
+        const title=ps[0].subCat||'未分類';
+        return '<div class="vv-demand-row"><div class="vv-demand-top"><b>'+esc(title)+'</b>'+statusPill('舊計畫待整合','vv-soon')+'</div>'+
+            inventoryMeta(['選擇一份舊設定作為分類計畫，確認總消耗量；其餘原資料仍保留。'])+
+            ps.map(p=>'<div class="vv-queue-row"><div>'+esc(p.matchName||p.name)+' · '+esc(p.kind==='regular'?'早 '+(p.am||'—')+'／晚 '+(p.pm||'—')+' '+p.unit:'半年 '+(p.manualNeed||'未設定')+' '+p.unit)+(p.enabled==='0'?'（暫停）':'')+'</div>'+quietButton('採用／編輯','togglePlanForm',p.id,scope)+'</div>').join('')+'</div>';
+    }
     function renderRoutines(){
         const el=document.getElementById('routine-list'),fresh=document.getElementById('routine-new');
         if(!el||!fresh)return;
-        const available=bulkCatalog().reduce((n,g)=>n+g.entries.filter(e=>!e.plan).length,0);
-        fresh.innerHTML=inventoryMeta([available?'尚有 '+available+' 種品項未納入計畫，可直接快速設定。':'現有品項皆已有計畫，或尚無品項。'])+inventoryFooter(quietButton('手動新增計畫','togglePlanForm','new','list-plan'));
-        if(!routines.length){el.innerHTML='<p class="vv-note">'+(state?'尚未建立補充計畫。可從品項編輯或新增計畫開始。':'請先完成雲端同步以載入補充計畫。')+'</p>';return;}
-        const live=routines.filter(p=>p.enabled==='1'),paused=routines.filter(p=>p.enabled!=='1');
+        const available=bulkCatalog().filter(g=>!g.plans.length&&g.mainCat&&g.subCat).length;
+        fresh.innerHTML=(available?inventoryMeta(['尚有 '+available+' 個子分類未納入計畫。']):'')+inventoryFooter(quietButton('手動新增計畫','togglePlanForm','new','list-plan'));
+        if(!routines.length){el.innerHTML='<p class="vv-note">'+(state?'尚未建立補充計畫。可從快速設定或品項編輯開始。':'請先完成雲端同步以載入補充計畫。')+'</p>';return;}
+        const effective=effectiveRoutines(),live=effective.filter(p=>p.enabled==='1'),paused=effective.filter(p=>p.enabled!=='1');
         const regular=live.filter(p=>p.kind==='regular'),occasional=live.filter(p=>p.kind==='occasional');
         const section=(label,arr,scope,slot='')=>arr.length?'<div class="vv-section-label">'+esc(label)+'　'+arr.length+' 項</div>'+arr.map(p=>planCard(p,scope,slot)).join(''):'';
-        const supply=live.map(planSupply),bad=supply.filter(x=>x.cls==='vv-danger').length,soon=supply.filter(x=>x.cls==='vv-soon').length;
+        const conflicts=unresolvedPlanGroups(),supply=live.map(planSupply),bad=supply.filter(x=>x.cls==='vv-danger').length,soon=supply.filter(x=>x.cls==='vv-soon').length;
         el.innerHTML='<div class="vv-summary-strip">'+statusPill('正常／已備妥 '+(live.length-bad-soon),'vv-ready-pill')+statusPill('快用完／待開瓶 '+soon,'vv-soon')+statusPill('缺貨／待核對 '+bad,'vv-danger')+'</div>'+
+            (conflicts.length?'<div class="vv-section-label">待整合分類</div>'+conflicts.map(ps=>legacyReviewHtml(ps,'legacy-list')).join(''):'')+
             section('常態 · 早上',regular.filter(p=>Number(p.am)>0),'am','am')+
             section('常態 · 晚上',regular.filter(p=>Number(p.pm)>0),'pm','pm')+
-            section('非常態補充',occasional,'occasional')+
-            (paused.length?section('暫停補充',paused,'paused'):'');
+            section('非常態補充',occasional,'occasional')+section('暫停補充',paused,'paused');
     }
     function pf(scope,id,k){return 'plan-'+scope+'-'+id+'-'+k;}
     function planFormHtml(plan,scope,seed=null){
-        const p=plan||{name:seed?.name||'',mainCat:seed?getMainCat(seed):'',subCat:seed?getSubCat(seed):'',matchName:seed?.name||'',kind:'regular',am:'',pm:'',manualNeed:/^\d+(?:\.\d{1,6})?$/.test(String(seed?.needHalfYear||''))?String(seed.needHalfYear):'',unit:'',enabled:'1',note:''};
+        const p=plan||{name:seed?getSubCat(seed):'',mainCat:seed?getMainCat(seed):'',subCat:seed?getSubCat(seed):'',matchName:'',kind:'regular',am:'',pm:'',manualNeed:/^\d+(?:\.\d{1,6})?$/.test(String(seed?.needHalfYear||''))?String(seed.needHalfYear):'',unit:'',enabled:'1',note:''};
         const id=plan?.id||'new',k=f=>esc(pf(scope,id,f)),text=(f,label,val,type='text')=>'<label for="'+k(f)+'">'+label+'</label><input id="'+k(f)+'" type="'+type+'" value="'+esc(val??'')+'" '+(type==='number'?'min="0" step="any" ':'')+'oninput="markEditDirty(this)">';
-        const mode=!plan||p.matchName?'exact':'group', opts=(values,current)=>values.map(([v,label])=>'<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(label)+'</option>').join('');
+        const opts=(values,current)=>values.map(([v,label])=>'<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(label)+'</option>').join('');
         const change='data-id="'+esc(id)+'" data-scope="'+esc(scope)+'" onchange="markEditDirty(this);updatePlanForm(this.dataset.id,this.dataset.scope)"';
         return '<div class="vv-edit-panel vv-plan-fields" id="'+k('box')+'" hidden><div class="vv-section-label">'+(plan?'編輯補充計畫':'新增補充計畫')+'</div>'+
-            text('name','補充計畫名稱',p.name)+
+            (plan?.matchName?inventoryMeta(['原品名計畫：'+plan.matchName+'；請確認分類總消耗量。']):'')+
             '<label for="'+k('kind')+'">補充性質</label><select id="'+k('kind')+'" '+change+'>'+opts([['regular','常態補充'],['occasional','非常態補充']],p.kind)+'</select>'+
             '<div id="'+k('times')+'" '+(p.kind==='regular'?'':'hidden')+'><div class="input-row vv-form-row">'+
             ['am','pm'].map((f,i)=>'<div class="col-1"><label><input type="checkbox" id="'+k(f+'Check')+'" '+(Number(p[f])>0?'checked':'')+' '+change+'>'+(i?'晚上':'早上')+'</label><input aria-label="'+(i?'晚上':'早上')+'每次消耗量" type="number" min="0" step="any" id="'+k(f)+'" value="'+esc(p[f]||'')+'" '+(Number(p[f])>0?'':'disabled')+' oninput="markEditDirty(this);updatePlanForm(this.closest(\'.vv-plan-fields\').dataset.planId,this.closest(\'.vv-plan-fields\').dataset.scope)" ></div>').join('')+
             '</div><div class="vv-meta" id="'+k('estimate')+'">半年需求：'+esc(nfmt(planDaily(p)*180))+'（180 天）</div></div>'+
             '<div id="'+k('manualWrap')+'" '+(p.kind==='occasional'?'':'hidden')+'>'+text('manualNeed','半年手動預需量（可空白）',p.manualNeed,'number')+'</div>'+
             text('unit','共同計量單位（顆／包／毫升等）',p.unit)+
-            '<label for="'+k('mode')+'">庫存匹配範圍</label><select id="'+k('mode')+'" '+change+'>'+opts([['exact','同主分類、子分類及指定品名'],['group','同主分類與子分類（明確確認可共用）']],mode)+'</select>'+
-            '<div class="input-row vv-form-row"><div class="col-1">'+text('mainCat','主分類（須與庫存一致）',p.mainCat)+'</div><div class="col-1">'+text('subCat','子分類（須與庫存一致）',p.subCat)+'</div></div>'+
-            '<div id="'+k('matchWrap')+'" '+(mode==='exact'?'':'hidden')+'>'+text('matchName','指定品名（須與庫存完全一致）',p.matchName)+'</div>'+
-            '<div class="vv-note">相同匹配範圍的品項共用一份庫存；請確認皆以同一計量單位管理。</div>'+
+            '<div class="input-row vv-form-row"><div class="col-1">'+text('mainCat','主分類',p.mainCat)+'</div><div class="col-1">'+text('subCat','子分類',p.subCat)+'</div></div>'+
+            '<div class="vv-note">同子分類可有多種商品。設定為整個分類的消耗總量；半年庫存以共同計量單位加總。</div>'+
             '<label for="'+k('enabled')+'">計畫狀態</label><select id="'+k('enabled')+'" onchange="markEditDirty(this)">'+opts([['1','啟用'],['0','暫停補充']],p.enabled)+'</select>'+
             '<label for="'+k('note')+'">備註</label><textarea id="'+k('note')+'" oninput="markEditDirty(this)">'+esc(p.note||'')+'</textarea>'+
             '<div class="vv-actions">'+contextButton('取消','cancelPlanForm',id,scope)+contextButton('儲存計畫','savePlanForm',id,scope,true)+'</div></div>';
@@ -1360,7 +1378,8 @@
         if(!id||!scope)return;
         const el=k=>document.getElementById(pf(scope,id,k)), kind=el('kind').value;
         el('times').hidden=kind!=='regular';el('manualWrap').hidden=kind!=='occasional';
-        el('matchWrap').hidden=el('mode').value!=='exact';
+        const existing=routines.find(p=>p.id===id);
+        if(existing?.mainCat&&existing?.subCat){el('mainCat').readOnly=true;el('subCat').readOnly=true;}
         let rate=0;
         for(const f of ['am','pm']){const selected=!!el(f+'Check').checked;el(f).disabled=kind!=='regular'||!selected;if(kind==='regular'&&selected)rate+=Number(el(f).value)||0;}
         el('estimate').textContent='每日 '+nfmt(rate)+'｜半年需求 '+nfmt(rate*180)+'（180 天）';
@@ -1375,7 +1394,7 @@
             if(!box.hidden){cancelPlanForm(id,scope);return false;}
             box.dataset.planId=id;box.dataset.scope=scope;box.hidden=false;updatePlanForm(id,scope);return true;
         }
-        if(!showSharedEditor('plan',id,scope,plan?'編輯 · '+plan.name:'新增補充計畫',planFormHtml(plan,scope),key))return false;
+        if(!showSharedEditor('plan',id,scope,plan?'編輯 · '+planTitle(plan):'新增補充計畫',planFormHtml(plan,scope),key))return false;
         const box=document.getElementById(key);box.dataset.planId=id;box.dataset.scope=scope;updatePlanForm(id,scope);return true;
     }
     function cancelPlanForm(id,scope){
@@ -1392,19 +1411,21 @@
         const box=document.getElementById(pf(scope,id,'box'));if(!guardUnsavedEdit(box)||!ensureEditable())return;
         const el=k=>document.getElementById(pf(scope,id,k)),v=k=>el(k).value.trim(),kind=v('kind'),old=routines.find(p=>p.id===id);
         if(id!=='new'&&!old){alert('補充計畫不存在，請同步');return;}
-        const fields={name:v('name'),mainCat:v('mainCat'),subCat:v('subCat'),matchName:v('mode')==='exact'?v('matchName'):'',kind,am:kind==='regular'&&el('amCheck').checked?v('am'):'',pm:kind==='regular'&&el('pmCheck').checked?v('pm'):'',manualNeed:kind==='occasional'?v('manualNeed'):(old?.manualNeed??v('manualNeed')),unit:v('unit'),enabled:v('enabled'),note:v('note')};
-        const error=planDraftIssue(fields,routines.filter(p=>p!==old),v('mode')==='exact');
+        const fields={name:v('subCat'),mainCat:v('mainCat'),subCat:v('subCat'),matchName:'',kind,am:kind==='regular'&&el('amCheck').checked?v('am'):'',pm:kind==='regular'&&el('pmCheck').checked?v('pm'):'',manualNeed:kind==='occasional'?v('manualNeed'):(old?.manualNeed??v('manualNeed')),unit:v('unit'),enabled:v('enabled'),note:v('note')};
+        const error=planDraftIssue(fields,routines.filter(p=>p!==old));
         if(error){alert(error);return;}
         if(kind==='regular'&&['am','pm'].some(f=>el(f+'Check').checked&&!positiveAmount(fields[f]))){alert('已勾選的時段必須填正數消耗量');return;}
         const changes=old?changedFields(old,fields):fields;
-        if((!old||['mainCat','subCat','matchName','unit'].some(k=>Object.hasOwn(changes,k)))&&!confirm('確認此計畫的匹配範圍，以及所有匹配庫存皆使用「'+fields.unit+'」計量？'))return;
+        if((!old||old.matchName||['mainCat','subCat','unit'].some(k=>Object.hasOwn(changes,k)))&&!confirm('確認以「'+fields.subCat+'」分類的總消耗量及共同計量單位「'+fields.unit+'」計算？'+(old?.matchName?' 其餘舊品名計畫將保留原始資料，不重複列入計算。':'')))return;
         const target=old?id:newId('P-');if(!target)return;
         await saveExtra('patchPlan',target,old?old._rev:'',changes,box);
     }
     function itemPlanSection(item,scope){
         const p=routineFor(item),ps='item-'+scope+'-'+getItemId(item),id=p?.id||'new';
+        const conflicts=categoryPlans(getMainCat(item),getSubCat(item));
+        if(!p&&conflicts.length)return '<div class="vv-inline-panel"><b>補充計畫</b>'+legacyReviewHtml(conflicts,'legacy-item')+'</div>';
         return '<div class="vv-inline-panel"><div class="item-header"><b>補充計畫</b><span class="status-pill '+(p?'vv-ready-pill':'vv-neutral')+'">'+esc(p?(p.enabled==='1'?(p.kind==='regular'?'常態':'非常態'):'已暫停'):'未納入')+'</span></div>'+
-            (p?'<div class="vv-meta">'+esc(p.name)+(p.kind==='regular'?'｜每日 '+esc(nfmt(planDaily(p))+' '+p.unit):'')+'</div>':'')+
+            (p?'<div class="vv-meta">'+esc(planTitle(p))+(p.kind==='regular'?'｜每日 '+esc(nfmt(planDaily(p))+' '+p.unit):'')+'</div>':'')+
             '<div class="vv-actions">'+contextButton(p?'編輯補充設定':'納入補充計畫','togglePlanForm',id,ps)+'</div>'+planFormHtml(p,ps,item)+'</div>';
     }
     function itemWorkflowSection(i,scope){
@@ -1415,7 +1436,7 @@
         if(m.prepared.targetId)workflow=preparedSummary(i,es);
         else if(m.marked){
             if(!validDateISO(i.nearEmptyAt))workflow='<div class="vv-error">快用完日期異常，請取消後重新標記。</div>';
-            else workflow='<div class="vv-card-next">'+choicePanel(i,es)+(candidatesFor(i).length?inventoryFooter(contextButton('標記已備妥','prepareNext',id,es,true)):'')+'</div>';
+            else workflow='<div class="vv-card-next">'+choicePanel(i,es)+'</div>';
         }
         return '<div class="vv-inline-panel"><b>接續管理</b>'+workflow+
             inventoryFooter(quietButton(m.marked?'取消標記':'標記快用完','toggleNearEmpty',id,es)+quietButton('結案不接續','closeItem',id,es))+'</div>';
@@ -1558,14 +1579,14 @@
     let bulkDraftCatalog=[];
     function positiveAmount(x){return /^\d+(?:\.\d{1,6})?$/.test(x)&&Number(x)>0&&Number(x)<=1e9;}
     function nonnegativeAmount(x){return /^\d+(?:\.\d{1,6})?$/.test(x)&&Number(x)>=0&&Number(x)<=1e9;}
-    function planRangesOverlap(a,b){return a.mainCat===b.mainCat&&a.subCat===b.subCat&&(!a.matchName||!b.matchName||a.matchName===b.matchName);}
-    function planDraftIssue(f,others,exact=!!f.matchName){
-        if(!f.name||!f.unit||(exact?!f.matchName:!f.mainCat||!f.subCat))return '請確認計畫名稱、計量單位及完整匹配條件';
+    function planRangesOverlap(a,b){return planKey(a)===planKey(b)&&!a.matchName&&!b.matchName;}
+    function planDraftIssue(f,others){
+        if(!f.unit||!f.mainCat||!f.subCat||f.matchName||f.name!==f.subCat)return '請確認主分類、子分類及計量單位';
         if([f.name,f.unit,f.mainCat,f.subCat,f.matchName].some(x=>x.length>200||/^=/.test(x)))return '名稱、分類或單位格式不正確';
         if(f.kind==='regular'&&(![f.am,f.pm].some(positiveAmount)||[f.am,f.pm].some(x=>x!==''&&!positiveAmount(x))))return '請至少設定早上／晚上其中一個正數消耗量';
         if(!['regular','occasional'].includes(f.kind)||f.kind==='occasional'&&(f.am||f.pm))return '補充性質與時段不相容';
         if(f.manualNeed!==''&&!nonnegativeAmount(f.manualNeed))return '半年預需量格式不正確';
-        if(others.some(p=>planRangesOverlap(p,f)))return '補充計畫匹配範圍重疊，請編輯既有計畫或選擇品名設定';
+        if(others.some(p=>planRangesOverlap(p,f)))return '此子分類已有計畫，請編輯既有計畫';
         return '';
     }
     function validPlanQueue(queue){
@@ -1573,34 +1594,21 @@
     }
     function bulkCatalog(){
         const categorized=new Map();
-        for(const item of db.filter(i=>!isDone(i))){
-            const mainCat=getMainCat(item),subCat=getSubCat(item),name=String(item.name||'').trim();
-            if(!name)continue;
-            const key=JSON.stringify([mainCat,subCat]);
-            if(!categorized.has(key))categorized.set(key,{mainCat,subCat,byName:new Map(),entries:[]});
-            const g=categorized.get(key);
-            if(!g.byName.has(name))g.byName.set(name,{name,items:[],plan:routineFor(item)});
-            g.byName.get(name).items.push(item);
-        }
-        const groups=[...categorized.values()];
-        groups.forEach(g=>{
-            g.entries=[...g.byName.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-TW'));
-            const occupied=routines.some(p=>p.mainCat===g.mainCat&&p.subCat===g.subCat);
-            g.canGroup=!!g.mainCat&&!!g.subCat&&!occupied;
-            delete g.byName;
-        });
-        return groups.sort((a,b)=>(a.mainCat+' / '+a.subCat).localeCompare(b.mainCat+' / '+b.subCat,'zh-TW'));
+        const get=(mainCat,subCat)=>{const key=categoryKey(mainCat,subCat);if(!categorized.has(key))categorized.set(key,{mainCat,subCat,items:[],plans:[]});return categorized.get(key);};
+        for(const item of db.filter(i=>!isDone(i)))get(getMainCat(item),getSubCat(item)).items.push(item);
+        for(const plan of routines)get(plan.mainCat,plan.subCat).plans.push(plan);
+        return [...categorized.values()].map(g=>({...g,plan:effectivePlan(g.plans),names:[...new Set(g.items.map(i=>i.name))].sort((a,b)=>String(a).localeCompare(String(b),'zh-TW'))})).
+            sort((a,b)=>(a.subCat+' / '+a.mainCat).localeCompare(b.subCat+' / '+b.mainCat,'zh-TW'));
     }
     function bulkField(row,k){return 'bulk-'+row+'-'+k;}
     function oldManualNeed(items){
         const nums=[...new Set(items.map(i=>String(i.needHalfYear??'')).filter(v=>v!==''))];
         return nums.length===1&&nonnegativeAmount(nums[0])?nums[0]:'';
     }
-    function bulkPlanRow(g,entry,index,whole=false){
-        const row=whole?'g'+index+'-all':'g'+index+'-p'+entry.index;
-        const name=whole?g.subCat:entry.name,items=whole?g.entries.flatMap(e=>e.items):entry.items;
+    function bulkPlanRow(g,index){
+        const row='g'+index+'-all',name=g.subCat,items=g.items;
         const hasActive=items.filter(i=>i.status==='服用中').length,stocks=items.filter(i=>i.status==='庫存').length;
-        return '<div class="vv-bulk-row"><div class="vv-demand-name">'+esc(name)+'</div>'+inventoryMeta(['服用中 '+hasActive+' 筆 · 庫存 '+stocks+' 筆'])+
+        return '<div class="vv-bulk-row">'+inventoryMeta(['服用中 '+hasActive+' 筆 · 庫存 '+stocks+' 筆'])+
             '<label for="'+bulkField(row,'kind')+'">補充性質</label><select id="'+bulkField(row,'kind')+'" data-row="'+row+'" onchange="markEditDirty(this);updateBulkRow(this.dataset.row)"><option value="">暫不納入</option><option value="regular">常態補充</option><option value="occasional">非常態補充</option></select>'+
             '<div id="'+bulkField(row,'settings')+'" hidden>'+
             '<div id="'+bulkField(row,'times')+'" class="vv-bulk-settings" hidden><div><label for="'+bulkField(row,'am')+'">早上消耗（空白＝不選）</label><input type="number" min="0" step="any" id="'+bulkField(row,'am')+'" oninput="markEditDirty(this)"></div><div><label for="'+bulkField(row,'pm')+'">晚上消耗（空白＝不選）</label><input type="number" min="0" step="any" id="'+bulkField(row,'pm')+'" oninput="markEditDirty(this)"></div></div>'+
@@ -1608,16 +1616,15 @@
             '<label for="'+bulkField(row,'unit')+'">共同計量單位</label><input id="'+bulkField(row,'unit')+'" list="vv-bulk-units" placeholder="例如：顆、包、毫升" oninput="markEditDirty(this)"></div></div>';
     }
     function bulkEditorHtml(catalog){
-        return '<div class="vv-edit-panel" id="vv-bulk-editor" hidden><p class="vv-note">依現有分類與品名自動整理，同品名的多瓶庫存只顯示一次。選擇要納入的項目即可；其餘不變。合併整個子分類時請確認所有品項可共用計量單位。</p>'+
+        return '<div class="vv-edit-panel" id="vv-bulk-editor" hidden><p class="vv-note">每個子分類只設定一次，列出現有商品。不會限制商品種類或同時服用的品項。</p>'+
             '<datalist id="vv-bulk-units"><option value="顆"><option value="錠"><option value="包"><option value="毫升"><option value="瓶"><option value="條"></datalist>'+
             catalog.map((g,index)=>{
                 const label=[g.mainCat,g.subCat].filter(Boolean).join(' / ')||'未分類';
-                const existing=g.entries.filter(e=>e.plan),unmanaged=g.entries.filter(e=>!e.plan),existingPlans=[...new Map(existing.map(e=>[e.plan.id,e.plan])).values()];
-                const rows=unmanaged.map(e=>bulkPlanRow(g,{...e,index:g.entries.indexOf(e)},index)).join('');
-                const groupControl=g.canGroup&&unmanaged.length?'<label for="bulk-mode-'+index+'">匹配方式</label><select id="bulk-mode-'+index+'" data-index="'+index+'" onchange="markEditDirty(this);updateBulkMode(this.dataset.index)"><option value="exact">依品名逐項設定</option><option value="group">合併整個子分類</option></select>':'';
-                return '<section class="vv-bulk-group"><div class="vv-demand-name">'+esc(label)+'</div>'+existingPlans.map(p=>'<div class="vv-bulk-existing">'+esc(p.name)+' · '+(p.enabled==='1'?'已納入':'已暫停')+' '+quietButton('編輯','togglePlanForm',p.id,'bulk-existing')+inventoryMeta([existing.filter(e=>e.plan.id===p.id).map(e=>e.name).join('、')])+'</div>').join('')+
-                    groupControl+'<div id="bulk-exact-'+index+'">'+(rows||'<div class="vv-note">這一分類所有品項皆有計畫。</div>')+'</div>'+
-                    (g.canGroup&&unmanaged.length?'<div id="bulk-group-'+index+'" hidden>'+bulkPlanRow(g,null,index,true)+'</div>':'')+'</section>';
+                const names=inventoryMeta([g.names.join('、')]);
+                const content=!g.mainCat||!g.subCat?(g.plans.length?legacyReviewHtml(g.plans,'bulk-legacy'):'<p class="vv-note">請先在試算表補齊主分類與子分類。</p>'):
+                    g.plan?'<div class="vv-bulk-existing">'+(g.plan.enabled==='1'?'已納入':'已暫停')+' '+quietButton('編輯','togglePlanForm',g.plan.id,'bulk-existing')+'</div>':
+                    g.plans.length?legacyReviewHtml(g.plans,'bulk-legacy'):bulkPlanRow(g,index);
+                return '<section class="vv-bulk-group"><div class="vv-demand-name">'+esc(label)+'</div>'+names+content+'</section>';
             }).join('')+(catalog.length?'':'<p class="vv-note">目前沒有可整理的品項，可使用手動新增計畫。</p>')+
             '<div class="vv-bulk-footer">'+inventoryFooter('<button type="button" class="btn-outline vv-action" onclick="closeSharedEditor()">取消</button><button type="button" class="btn-main vv-action" onclick="saveBulkPlans()">儲存所選計畫</button>')+'</div></div>';
     }
@@ -1626,12 +1633,6 @@
         bulkDraftCatalog=bulkCatalog();
         return showSharedEditor('bulk','bulk','bulk','快速設定補充計畫',bulkEditorHtml(bulkDraftCatalog),'vv-bulk-editor');
     }
-    function updateBulkMode(index){
-        const g=bulkDraftCatalog[Number(index)];if(!g?.canGroup)return;
-        const group=document.getElementById('bulk-mode-'+index).value==='group';
-        document.getElementById('bulk-exact-'+index).hidden=group;
-        document.getElementById('bulk-group-'+index).hidden=!group;
-    }
     function updateBulkRow(row){
         const el=k=>document.getElementById(bulkField(row,k)),kind=el('kind').value;
         el('settings').hidden=!kind;el('times').hidden=kind!=='regular';el('manual').hidden=kind!=='occasional';
@@ -1639,16 +1640,13 @@
     function collectBulkDraft(catalog=bulkDraftCatalog){
         const chosen=[];
         for(let index=0;index<catalog.length;index++){
-            const g=catalog[index],whole=g.canGroup&&document.getElementById('bulk-mode-'+index)?.value==='group';
-            const selected=whole?[{name:g.subCat,matchName:'',row:'g'+index+'-all'}]:g.entries.flatMap((e,n)=>e.plan?[]:[{name:e.name,matchName:e.name,row:'g'+index+'-p'+n}]);
-            for(const e of selected){
-                const v=k=>(document.getElementById(bulkField(e.row,k))?.value||'').trim(),kind=v('kind');
-                if(!kind)continue;
-                const f={name:e.name,mainCat:g.mainCat,subCat:g.subCat,matchName:e.matchName,kind,am:kind==='regular'?v('am'):'',pm:kind==='regular'?v('pm'):'',manualNeed:kind==='occasional'?v('manualNeed'):'',unit:v('unit'),enabled:'1',note:''};
-                const error=planDraftIssue(f,routines.concat(chosen),!whole);
-                if(error)throw new Error(f.name+'：'+error);
-                chosen.push(f);
-            }
+            const g=catalog[index];if(g.plans.length||!g.mainCat||!g.subCat)continue;
+            const row='g'+index+'-all',v=k=>(document.getElementById(bulkField(row,k))?.value||'').trim(),kind=v('kind');
+            if(!kind)continue;
+            const f={name:g.subCat,mainCat:g.mainCat,subCat:g.subCat,matchName:'',kind,am:kind==='regular'?v('am'):'',pm:kind==='regular'?v('pm'):'',manualNeed:kind==='occasional'?v('manualNeed'):'',unit:v('unit'),enabled:'1',note:''};
+            const error=planDraftIssue(f,routines.concat(chosen));
+            if(error)throw new Error(f.name+'：'+error);
+            chosen.push(f);
         }
         return chosen;
     }
@@ -1658,7 +1656,7 @@
         try{fields=collectBulkDraft();}catch(err){alert(err.message);return false;}
         if(!fields.length){alert('請至少選擇一項補充計畫。');return false;}
         if(fields.length>1000){alert('本次最多設定 1000 項，請分批操作。');return false;}
-        if(!confirm('確認新增 '+fields.length+' 項計畫？所有匹配庫存須使用你指定的相同計量單位。逐筆同步，已確認的項目不會因後續失敗而回退。'))return false;
+        if(!confirm('確認新增 '+fields.length+' 項計畫？每類的數量為你設定的消耗總量，須以同一計量單位加總。逐筆同步，已確認的項目不會因後續失敗而回退。'))return false;
         const ops=[];
         for(const f of fields){const id=newId('P-');if(!id)return false;ops.push({action:'patchPlan',id,rev:'',fields:f});}
         return startPlanBatch(ops,panel);
