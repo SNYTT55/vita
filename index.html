@@ -1708,10 +1708,27 @@ function vvRecommendation(owner,rows,plans,usable,sort){
         return '<option value="" '+(selected===null?'selected':'')+'>全部'+(level==='main'?'主':'子')+'分類</option>'+
             medClassOptions(rows,level).map(v=>'<option value="'+esc(JSON.stringify(v))+'" '+(v===selected?'selected':'')+'>'+esc(v||'未分類')+'</option>').join('');
     }
-    function medOptions(rows=medFilterRows()){
-        const groups=new Map();for(const [key,m] of medGroups(rows)){const label=[m.category||'未分類',m.subCat||'未分類'].join(' / ');if(!groups.has(label))groups.set(label,[]);groups.get(label).push([key,m]);}
-        return [...groups.entries()].sort(([a],[b])=>a.localeCompare(b,'zh-TW')).map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(([k,m])=>'<option value="'+esc(k)+'" '+(medSelection===k?'selected':'')+'>'+esc([m.name,m.spec,m.unit].filter(Boolean).join(' · '))+'</option>').join('')+'</optgroup>').join('');
+    function medGroupIds(rows,key){
+        return rows.filter(m=>medKey(m)===key).map(m=>m.id)
+            .sort((a,b)=>a.localeCompare(b,'zh-TW',{numeric:true})).join('、');
     }
+
+    function medOptions(rows=medFilterRows()){
+        const groups=new Map();
+        for(const [key,m] of medGroups(rows)){
+            const label=[m.category||'未分類',m.subCat||'未分類'].join(' / ');
+            if(!groups.has(label))groups.set(label,[]);
+            groups.get(label).push([key,m]);
+        }
+        return [...groups.entries()]
+            .sort(([a],[b])=>a.localeCompare(b,'zh-TW'))
+            .map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(([k,m])=>{
+                const ids=medGroupIds(rows,k);
+                const name=[m.name,m.spec,m.unit].filter(Boolean).join(' · ');
+                return '<option value="'+esc(k)+'" '+(medSelection===k?'selected':'')+'>'+esc(ids+'｜'+name)+'</option>';
+            }).join('')+'</optgroup>').join('');
+    }
+
     function medCandidates(key,rows=medicines){return key?rows.filter(m=>medKey(m)===key&&!medIssue(m)).sort(medSort):[];}
     function syncMedicineFilters(){
         if(medMainFilter!==null&&!medClassOptions(medicines,'main').includes(medMainFilter)){medMainFilter=null;medSubFilter=null;medSelection='';}
@@ -1770,22 +1787,48 @@ function vvRecommendation(owner,rows,plans,usable,sort){
             groups.map(([label,rows],i)=>rows.length?(i===0?'<div class="vv-section-label">'+label+'</div>'+rows.sort(medSort).map(m=>medCard(m,'alert-'+i)).join(''):'<details class="vv-disclosure"><summary>'+label+'（'+rows.length+' 項）</summary>'+rows.sort(medSort).map(m=>medCard(m,'alert-'+i)).join('')+'</details>'):'').join('')+
             (groups.every(g=>!g[1].length)?'<p class="vv-note">目前無需提醒的效期品項。</p>':'')+'</div>';
     }
+    
     function renderMedRecommend(){
-        const list=document.getElementById('med-recommend-list');if(!list)return;
-        const rows=medFilterRows();
-        if(!medSelection){
-            if(!rows.length){list.innerHTML='<div class="vv-note">此分類沒有藥品庫存。</div>';return;}
-            if(medMainFilter===null&&medSubFilter===null){list.innerHTML='<div class="vv-note">可依分類篩選，或直接指定確切品名及規格。</div>';return;}
-            list.innerHTML=medGroups(rows).map(([key,m])=>{
-                const same=rows.filter(x=>medKey(x)===key);
-                return '<div class="vv-queue-row"><div><strong class="vv-med-group-name">'+esc(m.name)+'</strong>'+inventoryMeta([m.spec+' · '+m.unit,same.length+' 筆庫存'])+'</div>'+smallButton('查看庫存','selectMedicine',key,false,'vv-quiet-action')+'</div>';
-            }).join('');
-            return;
-        }
-        const matches=medCandidates(medSelection,rows),all=rows.filter(m=>medKey(m)===medSelection).sort(medSort);
-        list.innerHTML=(matches.length?matches.slice(0,3).map((m,n)=>medCard(m,'med-rec',n)).join(''):'<div class="vv-note">未找到符合效期及數量條件的庫存。</div>')+
-            '<details class="vv-disclosure"><summary>查看篩選內相同品項完整庫存（'+all.length+' 筆）</summary>'+all.map(m=>medCard(m,'med-same')).join('')+'</details>';
-    }
+      const list=document.getElementById('med-recommend-list');
+      if(!list)return;
+
+      const rows=medFilterRows();
+
+      if(!medSelection){
+          if(!rows.length){
+              list.innerHTML='<div class="vv-note">此分類沒有藥品庫存。</div>';
+              return;
+          }
+
+          if(medMainFilter===null&&medSubFilter===null){
+              list.innerHTML='<div class="vv-note">可依分類篩選，或直接指定確切品名及規格。</div>';
+              return;
+          }
+
+          list.innerHTML=medGroups(rows).map(([key,m])=>{
+              const same=rows.filter(x=>medKey(x)===key);
+              return '<div class="vv-queue-row"><div><strong class="vv-med-group-name">'+esc(m.name)+'</strong>'+
+                  inventoryMeta([
+                      medGroupIds(rows,key),
+                      [m.spec,m.unit].filter(Boolean).join(' · '),
+                      same.length+' 筆庫存'
+                  ])+
+                  '</div>'+smallButton('查看庫存','selectMedicine',key,false,'vv-quiet-action')+'</div>';
+          }).join('');
+          return;
+      }
+
+      const matches=medCandidates(medSelection,rows);
+      const all=rows.filter(m=>medKey(m)===medSelection).sort(medSort);
+
+      list.innerHTML=(matches.length
+          ?matches.slice(0,3).map((m,n)=>medCard(m,'med-rec',n)).join('')
+          :'<div class="vv-note">目前沒有符合推薦條件的庫存，請查看下方品項及原因。</div>')+
+          '<details class="vv-disclosure" '+(!matches.length?'open':'')+'>'+
+          '<summary>查看篩選內相同品項完整庫存（'+all.length+' 筆）</summary>'+
+          all.map(m=>medCard(m,'med-same')).join('')+
+          '</details>';
+  }
     function selectMedicine(value){
         const select=document.getElementById('med-select');
         if(!guardUnsavedEdit()){select.value=medSelection;return;}
